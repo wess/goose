@@ -1,0 +1,22 @@
+#!/bin/sh
+set -eu
+
+cd "$(CDPATH='' cd "$(dirname "$0")/.." && pwd)"
+
+installed_goose=$(command -v goose || :)
+if [ -n "$installed_goose" ] &&
+    installed_version=$("$installed_goose" --version 2>/dev/null) &&
+    printf '%s\n' "$installed_version" | awk '
+        $1 == "goose" && NF == 2 && $2 ~ /^[0-9]+\.[0-9]+\.[0-9]+$/ {
+            split($2, version, "[.]")
+            supported = version[1] > 0 || version[2] >= 2
+        }
+        END { exit !supported }
+    '; then
+    printf 'Building with installed %s\n' "$installed_version"
+    exec "$installed_goose" build "$@"
+fi
+
+printf 'Bootstrapping Goose with Make\n'
+make cli
+exec ./build/goose build "$@"

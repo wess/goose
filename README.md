@@ -68,13 +68,13 @@ make install PREFIX=~/.local  # custom prefix
 
 ### Build Goose with Goose
 
-From the repository root, build a bootstrap CLI, then use it to build and test Goose.
+From the repository root, build and test Goose. The build script uses Goose
+0.2.0 or newer on `PATH` and falls back to `make cli` to bootstrap a CLI.
 
 ```sh
-make cli
-./build/goose build
+./scripts/build
 ./build/debug/goose task check
-./build/debug/goose build --release
+./scripts/build --release
 ```
 
 Goose builds the CLI and `libgoose.a` in `build/debug/` or `build/release/`. The root manifest links the CLI against the library declared in `src/goose.yaml`, which includes vendored libyaml. The build runs offline. The `check` task runs the functional suite against the debug binary.

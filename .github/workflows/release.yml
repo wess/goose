@@ -1,6 +1,7 @@
 name: Release
 
 on:
+  workflow_dispatch:
   push:
     branches: [main]
     paths:
@@ -11,6 +12,7 @@ permissions:
 
 jobs:
   prepare:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.version.outputs.version }}
@@ -45,13 +47,11 @@ jobs:
       - name: Install musl
         if: matrix.platform == 'linux-amd64-static'
         run: sudo apt-get update && sudo apt-get install -y musl-tools
-      - name: Bootstrap Goose
-        run: make cli
       - name: Build release with Goose
         env:
           CC: ${{ matrix.cc }}
           LDFLAGS: ${{ matrix.ldflags }}
-        run: ./build/goose build --release
+        run: ./scripts/build --release
       - name: Verify release binary and archive
         env:
           VERSION: ${{ needs.prepare.outputs.version }}

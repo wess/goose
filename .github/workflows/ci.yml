@@ -16,20 +16,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Build
-        run: make clean && make
+      - name: Build with Goose
+        run: ./scripts/build
 
       - name: Verify binary
-        run: ./build/goose --version
+        run: test "$(./build/debug/goose --version)" = "goose $(cat VERSION)"
 
       - name: Verify library
-        run: test -f build/libgoose.a
-
-      - name: Self-build
-        run: |
-          ./build/goose build
-          test "$(./build/debug/goose --version)" = "goose $(cat VERSION)"
-          test -f build/debug/libgoose.a
+        run: test -f build/debug/libgoose.a
 
       - name: Functional tests
         run: ./build/debug/goose task check
@@ -37,8 +31,8 @@ jobs:
       - name: Build and run example
         run: |
           cd examples/mathapp
-          ../../build/goose build
-          ../../build/goose run
+          ../../build/debug/goose build
+          ../../build/debug/goose run
 
   format:
     runs-on: ubuntu-latest

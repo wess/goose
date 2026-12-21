@@ -9,8 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.2.0] - 2026-12-21
 
-Goose builds Goose! A small Make bootstrap builds the first CLI. Goose then
-compiles the release CLI and `libgoose.a` with vendored libyaml.
+Goose builds Goose! The build uses an installed Goose when available and can
+bootstrap with Make. Goose compiles the release CLI and `libgoose.a` with
+vendored libyaml.
 
 ### Added
 - An asdf version pin for this checkout and checksum verification for released
