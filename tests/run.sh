@@ -238,7 +238,12 @@ int main(void) {
 }
 C
 WSOUT="$( cd "$WS" && "$GOOSE" build 2>&1 )"
-echo "$WSOUT" | grep -q "2 ok, 0 failed" && ok "workspace reports all members built" || bad "workspace reports all members built"
+if printf '%s\n' "$WSOUT" | grep -q "2 ok, 0 failed"; then
+    ok "workspace reports all members built"
+else
+    printf '%s\n' "$WSOUT" >&2
+    bad "workspace reports all members built"
+fi
 check "workspace built lib member archive" test -f "$WS/corelib/build/debug/libcorelib.a"
 check "workspace built binary member" test -x "$WS/tool/build/debug/tool"
 

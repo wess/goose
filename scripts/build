@@ -3,16 +3,25 @@ set -eu
 
 cd "$(CDPATH='' cd "$(dirname "$0")/.." && pwd)"
 
-installed_goose=$(command -v goose || :)
-if [ -n "$installed_goose" ] &&
-    installed_version=$("$installed_goose" --version 2>/dev/null) &&
-    printf '%s\n' "$installed_version" | awk '
+compatible_version() {
+    [ -n "$1" ] || return 1
+    version_output=$("$1" --version 2>/dev/null) || return 1
+    printf '%s\n' "$version_output" | awk '
         $1 == "goose" && NF == 2 && $2 ~ /^[0-9]+\.[0-9]+\.[0-9]+$/ {
             split($2, version, "[.]")
             supported = version[1] > 0 || version[2] >= 2
+            if (supported) print
         }
         END { exit !supported }
-    '; then
+    '
+}
+
+installed_goose=$(command -v goose || :)
+if ! installed_version=$(compatible_version "$installed_goose"); then
+    installed_goose=$(asdf which goose 2>/dev/null || :)
+    installed_version=$(compatible_version "$installed_goose" || :)
+fi
+if [ -n "$installed_version" ]; then
     printf 'Building with installed %s\n' "$installed_version"
     exec "$installed_goose" build "$@"
 fi

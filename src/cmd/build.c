@@ -76,10 +76,12 @@ static int member_depends_on(const char *a_dir, const char *b_dir,
         char resolved[1024];
         snprintf(resolved, sizeof(resolved), "%s/%s", a_dir, cfg.deps[i].path);
         /* compare canonical paths */
-        char rp_a[1024], rp_b[1024];
-        const char *ca = realpath(resolved, rp_a) ? rp_a : resolved;
-        const char *cb = realpath(b_dir, rp_b) ? rp_b : b_dir;
-        if (strcmp(ca, cb) == 0) return 1;
+        char *rp_a = realpath(resolved, NULL);
+        char *rp_b = realpath(b_dir, NULL);
+        int matches = strcmp(rp_a ? rp_a : resolved, rp_b ? rp_b : b_dir) == 0;
+        free(rp_a);
+        free(rp_b);
+        if (matches) return 1;
     }
     return 0;
 }
