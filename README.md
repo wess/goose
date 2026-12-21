@@ -1,8 +1,14 @@
 # Goose
 
-A package manager for C, inspired by Rust's Cargo.
+A build tool and package manager for C, inspired by Rust's Cargo.
 
-Goose handles project scaffolding, dependency management, building, testing, and installation -- all through a single command-line tool and a simple `goose.yaml` configuration file.
+Goose scaffolds C projects, manages Git and local dependencies, and runs builds,
+tests, and tasks from `goose.yaml`. Since v0.2.0, Goose can build its own CLI and
+static library.
+
+[![A pixel-art goose explores a jungle at sunset](site/assets/trail.png)](https://wess.io/goose/)
+
+[Project site](https://wess.io/goose/) · [Documentation](docs/index.md) · [Releases](https://github.com/wess/goose/releases)
 
 ## Features
 
@@ -32,13 +38,13 @@ brew install goose
 **Shell script:**
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/wess/goose/main/install.sh | sh
+curl -fsSL https://github.com/wess/goose/releases/latest/download/install.sh | sh
 ```
 
 Custom install directory:
 
 ```sh
-GOOSE_INSTALL_DIR=~/.local curl -fsSL https://raw.githubusercontent.com/wess/goose/main/install.sh | sh
+curl -fsSL https://github.com/wess/goose/releases/latest/download/install.sh | GOOSE_INSTALL_DIR="$HOME/.local" sh
 ```
 
 **asdf:**
@@ -78,6 +84,8 @@ From the repository root, build and test Goose. The build script uses Goose
 ```
 
 Goose builds the CLI and `libgoose.a` in `build/debug/` or `build/release/`. The root manifest links the CLI against the library declared in `src/goose.yaml`, which includes vendored libyaml. The build runs offline. The `check` task runs the functional suite against the debug binary.
+
+See [Build Goose with Goose](docs/packagemanager/selfhost.md) for dependencies, asdf setup, and release artifacts.
 
 ## Quick Start
 

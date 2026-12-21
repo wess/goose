@@ -116,7 +116,8 @@ workspace:
     - "myapp"
 ```
 
-Currently: workspace metadata is parsed and round-trips through `config_save`, but the built-in `goose build` does not yet walk members. Use from the library API (`libgoose.a`) if you need workspace orchestration today.
+Run `goose build` from the workspace root to build its members. Goose orders
+members by their local path dependencies and reports which builds succeeded.
 
 ## Build modes
 

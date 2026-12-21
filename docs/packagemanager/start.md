@@ -12,13 +12,13 @@ brew install goose
 **Shell script (macOS / Linux):**
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/wess/goose/main/install.sh | sh
+curl -fsSL https://github.com/wess/goose/releases/latest/download/install.sh | sh
 ```
 
 Install to a custom location:
 
 ```sh
-GOOSE_INSTALL_DIR=~/.local curl -fsSL https://raw.githubusercontent.com/wess/goose/main/install.sh | sh
+curl -fsSL https://github.com/wess/goose/releases/latest/download/install.sh | GOOSE_INSTALL_DIR="$HOME/.local" sh
 ```
 
 **asdf:**
@@ -40,6 +40,8 @@ make install PREFIX=~/.local  # custom prefix
 ```
 
 To remove: `make uninstall`.
+
+See [Build Goose with Goose](selfhost.md) to build and test Goose from a checkout.
 
 ## Your first project
 

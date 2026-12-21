@@ -7,6 +7,7 @@ Goose has two parts, documented separately.
 The `goose` CLI — a Cargo-inspired build tool and package manager for C. Start here if you want to use goose to build C projects.
 
 - [Getting Started](packagemanager/start.md) — your first project in two minutes
+- [Build Goose with Goose](packagemanager/selfhost.md) — build the CLI and static library from a checkout
 - [Commands](packagemanager/commands.md) — every subcommand with options
 - [Configuration](packagemanager/configuration.md) — the `goose.yaml` schema
 - [Dependencies](packagemanager/dependencies.md) — git deps, path deps, lock files

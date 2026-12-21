@@ -5,6 +5,7 @@
 ## Contents
 
 - [Getting Started](start.md) — install goose, create your first project, build and run
+- [Build Goose with Goose](selfhost.md) — self-build the CLI and static library
 - [Commands](commands.md) — reference for every subcommand
 - [Configuration](configuration.md) — `goose.yaml` schema and defaults
 - [Dependencies](dependencies.md) — adding git/path deps, the lock file, CMake packages

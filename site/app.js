@@ -1,29 +1,31 @@
-// Info site: tiny progressive enhancement. No dependencies.
+const installer = document.querySelector("[data-install]");
 
-// Mobile nav toggle
-const toggle = document.querySelector("[data-nav]");
-const links = document.querySelector("[data-navlinks]");
-if (toggle && links) {
-  toggle.addEventListener("click", () => links.classList.toggle("open"));
-  for (const a of links.querySelectorAll("a")) {
-    a.addEventListener("click", () => links.classList.remove("open"));
+if (installer) {
+  const methods = [...installer.querySelectorAll("[data-method]")];
+  const panels = [...installer.querySelectorAll("[data-panel]")];
+  const copy = installer.querySelector("[data-copy]");
+  let reset;
+
+  for (const button of methods) {
+    button.addEventListener("click", () => {
+      for (const method of methods) method.setAttribute("aria-pressed", String(method === button));
+      for (const panel of panels) panel.hidden = panel.dataset.panel !== button.dataset.method;
+    });
   }
-}
 
-// Copy-to-clipboard for code blocks (strips comment markup, copies plain text)
-for (const btn of document.querySelectorAll("[data-copy]")) {
-  btn.addEventListener("click", async () => {
-    const pre = btn.closest(".code")?.querySelector("[data-code]");
-    if (!pre) return;
+  copy.addEventListener("click", async () => {
+    const active = panels.find((panel) => !panel.hidden);
     try {
-      await navigator.clipboard.writeText(pre.innerText.trim());
-      const original = btn.textContent;
-      btn.textContent = "Copied ✓";
-      setTimeout(() => {
-        btn.textContent = original;
-      }, 1600);
+      await navigator.clipboard.writeText(active.textContent.trim());
+      copy.textContent = "Copied";
     } catch {
-      // clipboard unavailable (e.g. file:// without permission) — ignore
+      const range = document.createRange();
+      range.selectNodeContents(active);
+      window.getSelection().removeAllRanges();
+      window.getSelection().addRange(range);
+      copy.textContent = "Selected";
     }
+    clearTimeout(reset);
+    reset = setTimeout(() => { copy.textContent = "Copy"; }, 1800);
   });
 }
