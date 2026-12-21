@@ -27,7 +27,6 @@ static int load_package_config(const char *path, Config *cfg,
     return result;
 }
 
-/* collect ldflags from package config files */
 static void collect_pkg_ldflags(const Config *cfg, const char *pkg_dir,
                                 const char *config_file, char *buf, int bufsz,
                                 GooseFramework *fw) {
@@ -51,21 +50,6 @@ static void collect_pkg_ldflags(const Config *cfg, const char *pkg_dir,
             off += snprintf(buf + off, bufsz - off, "%s", package.ldflags);
         }
     }
-}
-
-/* true if a path/git dependency declares itself a library (type: "lib") */
-static int dep_is_lib(const Dependency *dep, const char *pkg_dir,
-                      const char *config_file) {
-    char base[512];
-    build_dep_base(dep, pkg_dir, base, sizeof(base));
-
-    char pkg_cfg_path[512];
-    snprintf(pkg_cfg_path, sizeof(pkg_cfg_path), "%s/%s", base, config_file);
-    if (!fs_exists(pkg_cfg_path)) return 0;
-
-    Config pkg_cfg;
-    if (config_load(pkg_cfg_path, &pkg_cfg, NULL) != 0) return 0;
-    return strcmp(pkg_cfg.type, "lib") == 0;
 }
 
 static int archive_job_count(void) {
@@ -167,7 +151,6 @@ cleanup:
     return result;
 }
 
-/* collect -D defines from package cflags */
 static void collect_pkg_defines(const Config *cfg, const char *pkg_dir,
                                 const char *config_file, char *buf, int bufsz,
                                 GooseFramework *fw) {
@@ -185,7 +168,6 @@ static void collect_pkg_defines(const Config *cfg, const char *pkg_dir,
         if (load_package_config(pkg_cfg_path, &pkg_cfg, fw, &package) != 0)
             continue;
 
-        /* extract -D flags from package cflags */
         const char *p = package.cflags;
         while (*p) {
             while (*p && isspace((unsigned char)*p)) p++;
@@ -230,9 +212,6 @@ static int collect_project_sources(const Config *cfg, const char *gen_dir,
 
 int c_build(const Config *cfg, int release, const char *build_dir,
             const char *pkg_dir, const char *config_file, void *userdata) {
-    (void)userdata;
-
-    /* get framework from userdata to access custom_data */
     GooseFramework *fw = (GooseFramework *)userdata;
     CConfig *cc = (CConfig *)fw->custom_data;
 
@@ -256,21 +235,17 @@ int c_build(const Config *cfg, int release, const char *build_dir,
     build_include_flags(cfg, pkg_dir, config_file, includes,
                         sizeof(includes), NULL);
 
-    /* add generated source include path */
     if (fs_exists(gen_dir)) {
         int ioff = (int)strlen(includes);
         snprintf(includes + ioff, sizeof(includes) - ioff, "-I%s ", gen_dir);
     }
 
-    /* collect package -D defines */
     char pkg_defines[2048] = {0};
     collect_pkg_defines(cfg, pkg_dir, config_file, pkg_defines,
                         sizeof(pkg_defines), fw);
 
-    /* mode flags */
     const char *mode_flags = release ? "-O2 -DNDEBUG" : "-g -DDEBUG";
 
-    /* library mode: compile own sources to objects, archive to lib<name>.a */
     if (strcmp(cfg->type, "lib") == 0) {
         char out_a[512];
         snprintf(out_a, sizeof(out_a), "%s/lib%s.a", out_dir, cfg->name);
@@ -285,81 +260,58 @@ int c_build(const Config *cfg, int release, const char *build_dir,
         return 0;
     }
 
-    /* binary mode: gather package sources, but build any lib dependency as a
-     * static archive and link it instead of compiling its sources directly */
     char pkg_files[MAX_SRC_FILES][512];
     int pkg_count = 0;
     char lib_archives[MAX_DEPS][512];
     int lib_archive_count = 0;
 
     for (int i = 0; i < cfg->dep_count; i++) {
-        if (dep_is_lib(&cfg->deps[i], pkg_dir, config_file)) {
-            char base[512];
-            build_dep_base(&cfg->deps[i], pkg_dir, base, sizeof(base));
+        const Dependency *dep = &cfg->deps[i];
+        char base[512];
+        build_dep_base(dep, pkg_dir, base, sizeof(base));
 
-            /* load the lib's own config to find its sources */
-            char dep_cfg_path[512];
-            snprintf(dep_cfg_path, sizeof(dep_cfg_path), "%s/%s",
-                     base, config_file);
-            Config dep_cfg;
-            if (config_load(dep_cfg_path, &dep_cfg, NULL) != 0) {
-                err("cannot load lib config: %s", dep_cfg_path);
-                return -1;
-            }
+        char dep_cfg_path[512];
+        snprintf(dep_cfg_path, sizeof(dep_cfg_path), "%s/%s", base, config_file);
+        Config dep_cfg;
+        int has_config = fs_exists(dep_cfg_path) && config_load(dep_cfg_path, &dep_cfg, NULL) == 0;
+        int is_lib = has_config && strcmp(dep_cfg.type, "lib") == 0;
 
-            /* collect the lib's sources (explicit list or src/ scan) */
-            char lib_srcs[MAX_SRC_FILES][512];
-            int lib_src_count = 0;
-            if (dep_cfg.source_count > 0) {
-                for (int j = 0; j < dep_cfg.source_count; j++)
-                    snprintf(lib_srcs[lib_src_count++], 512, "%s/%s",
-                             base, dep_cfg.sources[j]);
-            } else {
-                char lib_src_dir[512];
-                snprintf(lib_src_dir, sizeof(lib_src_dir), "%s/src", base);
-                if (!fs_exists(lib_src_dir))
-                    snprintf(lib_src_dir, sizeof(lib_src_dir), "%s", base);
-                fs_collect_sources(lib_src_dir, lib_srcs, MAX_SRC_FILES,
-                                   &lib_src_count);
-            }
-
-            /* the lib's include flags (its public headers) */
-            char lib_inc[2048];
-            int lib_include_count = dep_cfg.include_count;
-            dep_cfg.include_count = 0;
-            build_include_flags(&dep_cfg, pkg_dir, config_file, lib_inc,
-                                sizeof(lib_inc), NULL);
-            int lioff = (int)strlen(lib_inc);
-            for (int j = 0; j < lib_include_count; j++)
-                lioff += snprintf(lib_inc + lioff, sizeof(lib_inc) - lioff,
-                                  "-I%s/%s ", base, dep_cfg.includes[j]);
-
-            char dep_a[512];
-            snprintf(dep_a, sizeof(dep_a), "%s/lib%s.a",
-                     out_dir, cfg->deps[i].name);
-
-            info("Compiling", "%s (%s lib)", cfg->deps[i].name,
-                 release ? "release" : "debug");
-            if (archive_objects(cc->cc, cc->cflags, pkg_defines, mode_flags,
-                                lib_inc, lib_srcs, lib_src_count, dep_a) != 0)
-                return -1;
-
-            strncpy(lib_archives[lib_archive_count++], dep_a, 511);
+        char lib_srcs[MAX_SRC_FILES][512];
+        char (*files)[512] = is_lib ? lib_srcs : pkg_files + pkg_count;
+        int capacity = is_lib ? MAX_SRC_FILES : MAX_SRC_FILES - pkg_count;
+        int count = has_config ? dep_cfg.source_count : 0;
+        if (count > 0) {
+            if (count > capacity) count = capacity;
+            for (int j = 0; j < count; j++)
+                snprintf(files[j], sizeof(files[j]), "%s/%s", base, dep_cfg.sources[j]);
         } else {
-            /* non-lib dep: compile its sources straight in */
-            char one_dep_files[MAX_SRC_FILES][512];
-            int one_count = 0;
-            Config single;
-            memset(&single, 0, sizeof(single));
-            single.deps[0] = cfg->deps[i];
-            single.dep_count = 1;
-            strncpy(single.src_dir, cfg->src_dir, MAX_PATH_LEN - 1);
-            build_collect_pkg_sources(&single, pkg_dir, config_file,
-                                      one_dep_files, MAX_SRC_FILES,
-                                      &one_count, NULL);
-            for (int j = 0; j < one_count && pkg_count < MAX_SRC_FILES; j++)
-                strncpy(pkg_files[pkg_count++], one_dep_files[j], 511);
+            char src_dir[512];
+            snprintf(src_dir, sizeof(src_dir), "%s/src", base);
+            fs_collect_sources(fs_exists(src_dir) ? src_dir : base, files, capacity, &count);
         }
+        if (!is_lib) {
+            pkg_count += count;
+            continue;
+        }
+
+        char lib_inc[2048];
+        int lib_include_count = dep_cfg.include_count;
+        dep_cfg.include_count = 0;
+        build_include_flags(&dep_cfg, pkg_dir, config_file, lib_inc,
+                            sizeof(lib_inc), NULL);
+        int lioff = (int)strlen(lib_inc);
+        for (int j = 0; j < lib_include_count; j++)
+            lioff += snprintf(lib_inc + lioff, sizeof(lib_inc) - lioff,
+                              "-I%s/%s ", base, dep_cfg.includes[j]);
+
+        char *dep_a = lib_archives[lib_archive_count];
+        snprintf(dep_a, sizeof(lib_archives[0]), "%s/lib%s.a", out_dir, dep->name);
+
+        info("Compiling", "%s (%s lib)", dep->name, release ? "release" : "debug");
+        if (archive_objects(cc->cc, cc->cflags, pkg_defines, mode_flags,
+                            lib_inc, lib_srcs, count, dep_a) != 0)
+            return -1;
+        lib_archive_count++;
     }
 
     char cmd[16384];
@@ -571,8 +523,6 @@ int c_test(const Config *cfg, int release, const char *build_dir,
 int c_run(const Config *cfg, int release, const char *build_dir,
           const char *pkg_dir, const char *config_file,
           int argc, char **argv, void *userdata) {
-    GooseFramework *fw = (GooseFramework *)userdata;
-
     if (c_build(cfg, release, build_dir, pkg_dir, config_file, userdata) != 0)
         return 1;
 
@@ -593,7 +543,6 @@ int c_run(const Config *cfg, int release, const char *build_dir,
         off += snprintf(cmd + off, sizeof(cmd) - off, " '%s'", argv[i]);
     }
 
-    (void)fw;
     return system(cmd);
 }
 

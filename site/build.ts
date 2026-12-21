@@ -42,13 +42,12 @@ function render(path: string, markdown: string) {
   const page = path.replace(/\.md$/, ".html");
   const folder = posix.dirname(path);
   const relative = (to: string) => posix.relative(folder, to);
-  const asset = (file: string) => relative(file);
   const title = markdown.match(/^# (.+)/m)?.[1] ?? "Documentation";
   const body = Bun.markdown.html(markdown, { headings: { ids: true } })
     .replace(/href="([^"]+)"/g, (match, href: string) => {
       if (/^(?:[a-z]+:|\/|#)/i.test(href)) return match;
       const [target, fragment] = href.split("#", 2);
-      const source = posix.normalize(posix.join(folder, target));
+      const source = posix.join(folder, target);
       const anchor = fragment ? "#" + fragment : "";
       if (published.has(source)) return 'href="' + relative(source.replace(/\.md$/, ".html")) + anchor + '"';
       const kind = target.endsWith("/") ? "tree" : "blob";
@@ -70,13 +69,13 @@ function render(path: string, markdown: string) {
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#241b2a">
   <title>${escapeHtml(title)} · Goose</title>
-  <link rel="icon" href="${asset("assets/goose.png")}">
-  <link rel="stylesheet" href="${asset("styles.css")}">
+  <link rel="icon" href="${relative("assets/goose.png")}">
+  <link rel="stylesheet" href="${relative("styles.css")}">
 </head>
 <body>
   <header class="masthead">
     <nav class="nav wrap" aria-label="Main navigation">
-      <a class="brand" href="${relative("index.html")}"><img src="${asset("assets/goose.png")}" alt="" width="29" height="29"> Goose</a>
+      <a class="brand" href="${relative("index.html")}"><img src="${relative("assets/goose.png")}" alt="" width="29" height="29"> Goose</a>
       <div class="navlinks">
         <a href="${relative("index.html")}#install">Install</a>
         <a href="${relative("docs/index.html")}">Docs</a>
@@ -90,7 +89,7 @@ function render(path: string, markdown: string) {
   </main>
   <footer class="footer">
     <div class="wrap">
-      <a class="brand" href="${relative("index.html")}"><img src="${asset("assets/goose.png")}" alt="" width="23" height="23"> Goose</a>
+      <a class="brand" href="${relative("index.html")}"><img src="${relative("assets/goose.png")}" alt="" width="23" height="23"> Goose</a>
       <a href="https://github.com/wess/goose/blob/main/${path}">Edit this page on GitHub</a>
     </div>
   </footer>
