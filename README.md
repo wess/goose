@@ -46,8 +46,11 @@ GOOSE_INSTALL_DIR=~/.local curl -fsSL https://raw.githubusercontent.com/wess/goo
 ```sh
 asdf plugin add goose https://github.com/wess/goose.git
 asdf install goose latest
-asdf global goose latest
+asdf set goose latest
 ```
+
+In the Goose checkout, `asdf install` uses the version pinned in `.tool-versions`.
+The asdf package includes the CLI, `libgoose.a`, and public headers.
 
 **Package managers:**
 
@@ -62,6 +65,19 @@ make
 make install                  # installs to /usr/local
 make install PREFIX=~/.local  # custom prefix
 ```
+
+### Build Goose with Goose
+
+From the repository root, build a bootstrap CLI, then use it to build and test Goose.
+
+```sh
+make cli
+./build/goose build
+./build/debug/goose task check
+./build/debug/goose build --release
+```
+
+Goose builds the CLI and `libgoose.a` in `build/debug/` or `build/release/`. The root manifest links the CLI against the library declared in `src/goose.yaml`, which includes vendored libyaml. The build runs offline. The `check` task runs the functional suite against the debug binary.
 
 ## Quick Start
 

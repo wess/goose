@@ -47,6 +47,8 @@ $(OBJDIR)/cmd/%.o: src/cmd/%.c | $(OBJDIR)
 $(OBJDIR)/cc/%.o: src/cc/%.c | $(OBJDIR)
 	$(CC) $(CFLAGS) -c $< -o $@
 
+$(OBJDIR)/cc/setup.o: VERSION
+
 YAML_DEFS = -DYAML_VERSION_MAJOR=0 -DYAML_VERSION_MINOR=2 -DYAML_VERSION_PATCH=5 \
             -DYAML_VERSION_STRING=\"0.2.5\"
 

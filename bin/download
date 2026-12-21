@@ -4,6 +4,11 @@ set -euo pipefail
 repo="wess/goose"
 version="${ASDF_INSTALL_VERSION}"
 
+if [[ "${ASDF_INSTALL_TYPE}" != version || ! "${version}" =~ ^[0-9]+\.[0-9]+\.[0-9]+[[:alnum:].+-]*$ ]]; then
+  echo "goose asdf plugin only supports release versions" >&2
+  exit 1
+fi
+
 get_platform() {
   local os arch suffix
   os="$(uname -s | tr '[:upper:]' '[:lower:]')"
@@ -31,20 +36,29 @@ get_platform() {
 
 platform="$(get_platform)"
 tarball="goose-${version}-${platform}.tar.gz"
-url="https://github.com/${repo}/releases/download/v${version}/${tarball}"
+release="https://github.com/${repo}/releases/download/v${version}"
+scratch="$(mktemp -d)"
+trap 'rm -rf "${scratch}"' EXIT
 
 echo "Downloading goose ${version} for ${platform}..."
 
+curl -fsSL "${release}/${tarball}" -o "${scratch}/${tarball}"
+curl -fsSL "${release}/checksums.txt" -o "${scratch}/checksums.txt"
+expected="$(awk -v file="${tarball}" '$2 == file || $2 == "*" file {print $1}' "${scratch}/checksums.txt")"
+if command -v sha256sum >/dev/null 2>&1; then
+  actual="$(sha256sum "${scratch}/${tarball}")"
+else
+  actual="$(shasum -a 256 "${scratch}/${tarball}")"
+fi
+if [[ "${actual%% *}" != "${expected}" ]]; then
+  echo "SHA-256 verification failed for ${tarball}" >&2
+  exit 1
+fi
+
+mkdir "${scratch}/payload"
+tar -xzf "${scratch}/${tarball}" -C "${scratch}/payload"
+test -x "${scratch}/payload/bin/goose"
+test -f "${scratch}/payload/lib/libgoose.a"
+test -f "${scratch}/payload/include/goose/goose.h"
 mkdir -p "${ASDF_DOWNLOAD_PATH}"
-
-curl -fsSL "${url}" -o "${ASDF_DOWNLOAD_PATH}/${tarball}" || {
-  echo "Failed to download ${url}" >&2
-  exit 1
-}
-
-tar -xzf "${ASDF_DOWNLOAD_PATH}/${tarball}" -C "${ASDF_DOWNLOAD_PATH}" || {
-  echo "Failed to extract tarball" >&2
-  exit 1
-}
-
-rm -f "${ASDF_DOWNLOAD_PATH}/${tarball}"
+cp -R "${scratch}/payload/." "${ASDF_DOWNLOAD_PATH}/"

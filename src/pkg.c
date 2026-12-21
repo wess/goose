@@ -61,7 +61,7 @@ int pkg_fetch(const Dependency *dep, const char *pkg_dir, LockFile *lf,
         snprintf(sub_cfg_path, sizeof(sub_cfg_path), "%s/%s", dep->path, config_file);
         if (fs_exists(sub_cfg_path)) {
             Config sub;
-            if (config_load(sub_cfg_path, &sub, fw) == 0 && sub.dep_count > 0) {
+            if (config_load(sub_cfg_path, &sub, NULL) == 0 && sub.dep_count > 0) {
                 info("Resolving", "transitive dependencies for %s", dep->name);
                 for (int i = 0; i < sub.dep_count; i++)
                     pkg_fetch(&sub.deps[i], pkg_dir, lf, fw);
@@ -133,7 +133,7 @@ int pkg_fetch(const Dependency *dep, const char *pkg_dir, LockFile *lf,
     snprintf(sub_cfg_path, sizeof(sub_cfg_path), "%s/%s", dest, config_file);
     if (fs_exists(sub_cfg_path)) {
         Config sub;
-        if (config_load(sub_cfg_path, &sub, fw) == 0 && sub.dep_count > 0) {
+        if (config_load(sub_cfg_path, &sub, NULL) == 0 && sub.dep_count > 0) {
             info("Resolving", "transitive dependencies for %s", dep->name);
             for (int i = 0; i < sub.dep_count; i++)
                 pkg_fetch(&sub.deps[i], pkg_dir, lf, fw);

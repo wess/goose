@@ -4,7 +4,11 @@
 set -u
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-GOOSE="$ROOT/build/goose"
+GOOSE=${1:-"$ROOT/build/goose"}
+case "$GOOSE" in
+    /*) ;;
+    *) GOOSE="$PWD/$GOOSE" ;;
+esac
 WORK="$(mktemp -d 2>/dev/null || mktemp -d -t goosetest)"
 
 PASS=0
@@ -40,7 +44,7 @@ check() {
 }
 
 if [ ! -x "$GOOSE" ]; then
-    echo "error: $GOOSE not found; run 'make' first" >&2
+    echo "error: build $GOOSE before running the functional tests" >&2
     exit 1
 fi
 
@@ -97,7 +101,7 @@ echo "$TESTOUT" | grep -q "2 passed, 0 failed" && ok "example test runner report
 
 # --- library mode: type "lib" produces a static archive ---
 LIB="$WORK/greet"
-mkdir -p "$LIB/src" "$LIB/include"
+mkdir -p "$LIB/src/detail" "$LIB/include"
 cat > "$LIB/goose.yaml" <<'YAML'
 project:
   name: "greet"
@@ -120,7 +124,11 @@ int greet_value(void);
 H
 cat > "$LIB/src/greet.c" <<'C'
 #include "greet.h"
-int greet_value(void) { return 42; }
+int detail_value(void);
+int greet_value(void) { return detail_value(); }
+C
+cat > "$LIB/src/detail/greet.c" <<'C'
+int detail_value(void) { return 42; }
 C
 ( cd "$LIB" && "$GOOSE" build ) >/dev/null 2>&1
 check "lib build produces static archive" test -f "$LIB/build/debug/libgreet.a"
@@ -138,6 +146,8 @@ build:
   cflags: "-Wall -Wextra -std=c11"
   includes:
     - "src"
+  sources:
+    - "src/main.c"
 
 dependencies:
   greet:
@@ -151,10 +161,13 @@ int main(void) {
     return 0;
 }
 C
+cat > "$CONS/src/unused.c" <<'C'
+#error This source is excluded by the manifest
+C
 ( cd "$CONS" && "$GOOSE" build ) >/dev/null 2>&1
-check "lib-consumer binary builds" test -x "$CONS/build/debug/greetapp"
+check "lib consumer builds with explicit sources" test -x "$CONS/build/debug/greetapp"
 CONSRUN="$( cd "$CONS" && "$GOOSE" run 2>/dev/null )"
-echo "$CONSRUN" | grep -q "greet=42" && ok "lib-consumer binary runs" || bad "lib-consumer binary runs"
+echo "$CONSRUN" | grep -q "greet=42" && ok "archive links sources with the same basename" || bad "archive links sources with the same basename"
 
 # --- workspace: builds all members in dependency order ---
 WS="$WORK/ws"

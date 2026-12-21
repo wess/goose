@@ -19,124 +19,64 @@ jobs:
       - id: version
         run: echo "version=$(tr -d '[:space:]' < VERSION)" >> "$GITHUB_OUTPUT"
 
-  build-linux-amd64:
+  build:
     needs: prepare
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Build
-        run: make clean && make
-      - name: Smoke test
-        run: ./build/goose --version
-      - name: Package
-        run: |
-          mkdir -p staging/bin staging/lib staging/include/goose/headers
-          cp build/goose staging/bin/
-          cp build/libgoose.a staging/lib/
-          cp include/goose.h staging/include/goose/
-          cp src/headers/*.h staging/include/goose/headers/
-          mkdir -p dist
-          tar czf "dist/goose-${{ needs.prepare.outputs.version }}-linux-amd64.tar.gz" -C staging .
-      - uses: actions/upload-artifact@v4
-        with:
-          name: goose-linux-amd64
-          path: dist/
-
-  build-linux-arm64:
-    needs: prepare
-    runs-on: ubuntu-24.04-arm
-    steps:
-      - uses: actions/checkout@v4
-      - name: Build
-        run: make clean && make
-      - name: Smoke test
-        run: ./build/goose --version
-      - name: Package
-        run: |
-          mkdir -p staging/bin staging/lib staging/include/goose/headers
-          cp build/goose staging/bin/
-          cp build/libgoose.a staging/lib/
-          cp include/goose.h staging/include/goose/
-          cp src/headers/*.h staging/include/goose/headers/
-          mkdir -p dist
-          tar czf "dist/goose-${{ needs.prepare.outputs.version }}-linux-arm64.tar.gz" -C staging .
-      - uses: actions/upload-artifact@v4
-        with:
-          name: goose-linux-arm64
-          path: dist/
-
-  build-linux-static:
-    needs: prepare
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux-amd64
+            runner: ubuntu-latest
+          - platform: linux-arm64
+            runner: ubuntu-24.04-arm
+          - platform: linux-amd64-static
+            runner: ubuntu-latest
+            cc: musl-gcc
+            ldflags: -static
+          - platform: darwin-amd64
+            runner: macos-15-intel
+            cc: cc -target x86_64-apple-macos12
+          - platform: darwin-arm64
+            runner: macos-15
+            cc: cc -target arm64-apple-macos14
+    runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v4
       - name: Install musl
+        if: matrix.platform == 'linux-amd64-static'
         run: sudo apt-get update && sudo apt-get install -y musl-tools
-      - name: Build
-        run: make clean && make CC=musl-gcc LDFLAGS=-static
-      - name: Smoke test
-        run: ./build/goose --version
-      - name: Package
+      - name: Bootstrap Goose
+        run: make cli
+      - name: Build release with Goose
+        env:
+          CC: ${{ matrix.cc }}
+          LDFLAGS: ${{ matrix.ldflags }}
+        run: ./build/goose build --release
+      - name: Verify release binary and archive
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
         run: |
-          mkdir -p staging/bin staging/lib staging/include/goose/headers
-          cp build/goose staging/bin/
-          cp build/libgoose.a staging/lib/
+          test "$(./build/release/goose --version)" = "goose ${VERSION}"
+          test -s build/release/libgoose.a
+          sh tests/run.sh build/release/goose
+      - name: Package
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+          PLATFORM: ${{ matrix.platform }}
+        run: |
+          mkdir -p staging/bin staging/lib staging/include/goose/headers dist
+          cp build/release/goose staging/bin/
+          cp build/release/libgoose.a staging/lib/
           cp include/goose.h staging/include/goose/
           cp src/headers/*.h staging/include/goose/headers/
-          mkdir -p dist
-          tar czf "dist/goose-${{ needs.prepare.outputs.version }}-linux-amd64-static.tar.gz" -C staging .
+          tar czf "dist/goose-${VERSION}-${PLATFORM}.tar.gz" -C staging .
       - uses: actions/upload-artifact@v4
         with:
-          name: goose-linux-amd64-static
-          path: dist/
-
-  build-macos-amd64:
-    needs: prepare
-    runs-on: macos-14
-    steps:
-      - uses: actions/checkout@v4
-      - name: Build
-        run: make clean && make CC="cc -target x86_64-apple-macos12"
-      - name: Package
-        run: |
-          mkdir -p staging/bin staging/lib staging/include/goose/headers
-          cp build/goose staging/bin/
-          cp build/libgoose.a staging/lib/
-          cp include/goose.h staging/include/goose/
-          cp src/headers/*.h staging/include/goose/headers/
-          mkdir -p dist
-          tar czf "dist/goose-${{ needs.prepare.outputs.version }}-darwin-amd64.tar.gz" -C staging .
-      - uses: actions/upload-artifact@v4
-        with:
-          name: goose-darwin-amd64
-          path: dist/
-
-  build-macos-arm64:
-    needs: prepare
-    runs-on: macos-14
-    steps:
-      - uses: actions/checkout@v4
-      - name: Build
-        run: make clean && make
-      - name: Smoke test
-        run: ./build/goose --version
-      - name: Package
-        run: |
-          mkdir -p staging/bin staging/lib staging/include/goose/headers
-          cp build/goose staging/bin/
-          cp build/libgoose.a staging/lib/
-          cp include/goose.h staging/include/goose/
-          cp src/headers/*.h staging/include/goose/headers/
-          mkdir -p dist
-          tar czf "dist/goose-${{ needs.prepare.outputs.version }}-darwin-arm64.tar.gz" -C staging .
-      - uses: actions/upload-artifact@v4
-        with:
-          name: goose-darwin-arm64
+          name: goose-${{ matrix.platform }}
           path: dist/
 
   package-deb:
-    needs: [prepare, build-linux-amd64, build-linux-arm64]
-    if: ${{ !cancelled() && needs.prepare.result == 'success' && (needs.build-linux-amd64.result == 'success' || needs.build-linux-arm64.result == 'success') }}
+    needs: [prepare, build]
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -193,8 +133,7 @@ jobs:
           path: dist/*.deb
 
   package-rpm:
-    needs: [prepare, build-linux-amd64]
-    if: ${{ !cancelled() && needs.prepare.result == 'success' && needs.build-linux-amd64.result == 'success' }}
+    needs: [prepare, build]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
@@ -398,8 +337,7 @@ jobs:
           path: dist/install.sh
 
   release:
-    needs: [prepare, build-linux-amd64, build-linux-arm64, build-linux-static, build-macos-amd64, build-macos-arm64, package-deb, package-rpm, package-arch, installer-script]
-    if: ${{ !cancelled() && needs.prepare.result == 'success' }}
+    needs: [prepare, build, package-deb, package-rpm, package-arch, installer-script]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -424,16 +362,26 @@ jobs:
 
       - name: Generate checksums
         working-directory: release
-        run: sha256sum * > checksums.txt
+        run: sha256sum -- * > checksums.txt
 
       - name: Create release
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.prepare.outputs.version }}
         run: |
+          awk -v heading="## [${VERSION}]" '
+            index($0, heading) == 1 { found = 1; next }
+            found && /^## / { exit }
+            found { print }
+          ' CHANGELOG.md > release.notes
+          notes=(--generate-notes)
+          if grep -q '[^[:space:]]' release.notes; then
+            notes=(--notes-file release.notes)
+          fi
           gh release create "v${VERSION}" \
             --title "goose v${VERSION}" \
-            --generate-notes \
+            --target "${GITHUB_SHA}" \
+            "${notes[@]}" \
             release/*
 
   update-homebrew:

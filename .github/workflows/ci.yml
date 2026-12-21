@@ -25,8 +25,14 @@ jobs:
       - name: Verify library
         run: test -f build/libgoose.a
 
+      - name: Self-build
+        run: |
+          ./build/goose build
+          test "$(./build/debug/goose --version)" = "goose $(cat VERSION)"
+          test -f build/debug/libgoose.a
+
       - name: Functional tests
-        run: make test
+        run: ./build/debug/goose task check
 
       - name: Build and run example
         run: |

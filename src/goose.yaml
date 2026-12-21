@@ -1,0 +1,39 @@
+project:
+  name: "goose"
+  version: "0.2.0"
+  type: "lib"
+
+build:
+  cflags: >-
+    -Wall -Wextra -std=c11
+    -DYAML_VERSION_MAJOR=0 -DYAML_VERSION_MINOR=2 -DYAML_VERSION_PATCH=5
+    -DYAML_VERSION_STRING=\"0.2.5\"
+  includes:
+    - "."
+    - "../libs/libyaml/include"
+    - "../libs/libyaml/src"
+  sources:
+    - "build.c"
+    - "cmake.c"
+    - "config.c"
+    - "framework.c"
+    - "fs.c"
+    - "lock.c"
+    - "pkg.c"
+    - "cc/build.c"
+    - "cc/config.c"
+    - "cc/init.c"
+    - "cc/setup.c"
+    - "cmd/build.c"
+    - "cmd/convert.c"
+    - "cmd/init.c"
+    - "cmd/pkg.c"
+    - "cmd/task.c"
+    - "../libs/libyaml/src/api.c"
+    - "../libs/libyaml/src/dumper.c"
+    - "../libs/libyaml/src/emitter.c"
+    - "../libs/libyaml/src/loader.c"
+    - "../libs/libyaml/src/parser.c"
+    - "../libs/libyaml/src/reader.c"
+    - "../libs/libyaml/src/scanner.c"
+    - "../libs/libyaml/src/writer.c"

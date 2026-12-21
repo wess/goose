@@ -8,6 +8,8 @@ obj/
 
 # fetched dependencies
 packages/
+# the self-build uses local dependencies and writes an empty lock file
+/goose.lock
 CLAUDE.md
 
 ### CMake ###

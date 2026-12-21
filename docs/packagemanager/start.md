@@ -26,7 +26,7 @@ GOOSE_INSTALL_DIR=~/.local curl -fsSL https://raw.githubusercontent.com/wess/goo
 ```sh
 asdf plugin add goose https://github.com/wess/goose.git
 asdf install goose latest
-asdf global goose latest
+asdf set goose latest
 ```
 
 **From source:**

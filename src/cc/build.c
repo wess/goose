@@ -1,13 +1,26 @@
+#define _DARWIN_C_SOURCE
+#define _POSIX_C_SOURCE 200809L
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
 #include <ctype.h>
+#include <unistd.h>
 #include "config.h"
 #include "../headers/config.h"
 #include "../headers/build.h"
 #include "../headers/framework.h"
 #include "../headers/fs.h"
 #include "../headers/color.h"
+
+static int load_package_config(const char *path, Config *cfg,
+                               GooseFramework *fw, CConfig *package) {
+    CConfig *project = (CConfig *)fw->custom_data;
+    CConfig saved = *project;
+    int result = config_load(path, cfg, fw);
+    *package = *project;
+    *project = saved;
+    return result;
+}
 
 /* collect ldflags from package config files */
 static void collect_pkg_ldflags(const Config *cfg, const char *pkg_dir,
@@ -23,22 +36,21 @@ static void collect_pkg_ldflags(const Config *cfg, const char *pkg_dir,
         if (!fs_exists(pkg_cfg_path)) continue;
 
         Config pkg_cfg;
-        if (config_load(pkg_cfg_path, &pkg_cfg, fw) != 0) continue;
+        CConfig package;
+        if (load_package_config(pkg_cfg_path, &pkg_cfg, fw, &package) != 0)
+            continue;
+        if (!package.ldflags[0]) continue;
 
-        /* read ldflags from package custom_data */
-        CConfig *pcc = (CConfig *)fw->custom_data;
-        if (strlen(pcc->ldflags) == 0) continue;
-
-        if (strstr(buf, pcc->ldflags) == NULL) {
+        if (strstr(buf, package.ldflags) == NULL) {
             if (off > 0 && off < bufsz - 1) buf[off++] = ' ';
-            off += snprintf(buf + off, bufsz - off, "%s", pcc->ldflags);
+            off += snprintf(buf + off, bufsz - off, "%s", package.ldflags);
         }
     }
 }
 
 /* true if a path/git dependency declares itself a library (type: "lib") */
 static int dep_is_lib(const Dependency *dep, const char *pkg_dir,
-                      const char *config_file, GooseFramework *fw) {
+                      const char *config_file) {
     char base[512];
     build_dep_base(dep, pkg_dir, base, sizeof(base));
 
@@ -47,7 +59,7 @@ static int dep_is_lib(const Dependency *dep, const char *pkg_dir,
     if (!fs_exists(pkg_cfg_path)) return 0;
 
     Config pkg_cfg;
-    if (config_load(pkg_cfg_path, &pkg_cfg, fw) != 0) return 0;
+    if (config_load(pkg_cfg_path, &pkg_cfg, NULL) != 0) return 0;
     return strcmp(pkg_cfg.type, "lib") == 0;
 }
 
@@ -57,51 +69,47 @@ static int archive_objects(const char *cc, const char *cflags,
                            const char *defines, const char *mode_flags,
                            const char *includes,
                            char srcs[][512], int src_count,
-                           const char *obj_dir, const char *out_a) {
-    char mkcmd[1024];
-    snprintf(mkcmd, sizeof(mkcmd), "mkdir -p '%s'", obj_dir);
-    if (system(mkcmd) != 0) {
-        err("cannot create object directory: %s", obj_dir);
+                           const char *out_a) {
+    char obj_dir[1024];
+    snprintf(obj_dir, sizeof(obj_dir), "%s.XXXXXX", out_a);
+    if (!mkdtemp(obj_dir)) {
+        err("cannot create temporary directory for %s", out_a);
         return -1;
     }
 
-    char objs[MAX_SRC_FILES][512];
+    char archive[1050];
+    snprintf(archive, sizeof(archive), "%s/lib.a", obj_dir);
+    char arcmd[16384];
+    int off = snprintf(arcmd, sizeof(arcmd), "cd '%s' && ar rcs lib.a", obj_dir);
+
+    int result = -1;
     for (int i = 0; i < src_count; i++) {
-        const char *base = strrchr(srcs[i], '/');
-        base = base ? base + 1 : srcs[i];
-
-        char stem[256];
-        strncpy(stem, base, sizeof(stem) - 1);
-        stem[sizeof(stem) - 1] = '\0';
-        char *dot = strrchr(stem, '.');
-        if (dot) *dot = '\0';
-
-        snprintf(objs[i], sizeof(objs[i]), "%s/%s.o", obj_dir, stem);
+        /* Source files in different directories can share a basename. */
+        char object[32];
+        snprintf(object, sizeof(object), "%d.o", i);
 
         char cmd[16384];
-        snprintf(cmd, sizeof(cmd), "%s %s %s %s %s -c '%s' -o '%s'",
-                 cc, cflags, defines, mode_flags, includes, srcs[i], objs[i]);
+        snprintf(cmd, sizeof(cmd), "%s %s %s %s %s -c '%s' -o '%s/%s'",
+                 cc, cflags, defines, mode_flags, includes, srcs[i], obj_dir,
+                 object);
         fflush(stdout);
         if (system(cmd) != 0) {
             err("compilation failed: %s", srcs[i]);
-            return -1;
+            goto cleanup;
         }
+        off += snprintf(arcmd + off, sizeof(arcmd) - off, " %s", object);
     }
 
-    char arcmd[16384];
-    int off = snprintf(arcmd, sizeof(arcmd), "ar rcs '%s'", out_a);
-    for (int i = 0; i < src_count; i++)
-        off += snprintf(arcmd + off, sizeof(arcmd) - off, " '%s'", objs[i]);
     fflush(stdout);
-    if (system(arcmd) != 0) {
+    if (system(arcmd) != 0 || rename(archive, out_a) != 0) {
         err("archive failed: %s", out_a);
-        return -1;
+        goto cleanup;
     }
+    result = 0;
 
-    char rancmd[1024];
-    snprintf(rancmd, sizeof(rancmd), "ranlib '%s' 2>/dev/null", out_a);
-    system(rancmd);
-    return 0;
+cleanup:
+    fs_rmrf(obj_dir);
+    return result;
 }
 
 /* collect -D defines from package cflags */
@@ -118,13 +126,12 @@ static void collect_pkg_defines(const Config *cfg, const char *pkg_dir,
         if (!fs_exists(pkg_cfg_path)) continue;
 
         Config pkg_cfg;
-        if (config_load(pkg_cfg_path, &pkg_cfg, fw) != 0) continue;
-
-        CConfig *pcc = (CConfig *)fw->custom_data;
-        if (strlen(pcc->cflags) == 0) continue;
+        CConfig package;
+        if (load_package_config(pkg_cfg_path, &pkg_cfg, fw, &package) != 0)
+            continue;
 
         /* extract -D flags from package cflags */
-        const char *p = pcc->cflags;
+        const char *p = package.cflags;
         while (*p) {
             while (*p && isspace((unsigned char)*p)) p++;
             if (p[0] == '-' && p[1] == 'D') {
@@ -147,6 +154,25 @@ static void collect_pkg_defines(const Config *cfg, const char *pkg_dir,
     }
 }
 
+static int collect_project_sources(const Config *cfg, const char *gen_dir,
+                                   char files[][512]) {
+    int count = cfg->source_count;
+    if (count > 0) {
+        for (int i = 0; i < count; i++)
+            memcpy(files[i], cfg->sources[i], sizeof(files[i]));
+    } else {
+        fs_collect_sources(cfg->src_dir, files, MAX_SRC_FILES, &count);
+    }
+
+    if (fs_exists(gen_dir)) {
+        int generated = 0;
+        fs_collect_sources(gen_dir, files + count, MAX_SRC_FILES - count,
+                           &generated);
+        count += generated;
+    }
+    return count;
+}
+
 int c_build(const Config *cfg, int release, const char *build_dir,
             const char *pkg_dir, const char *config_file, void *userdata) {
     (void)userdata;
@@ -161,19 +187,10 @@ int c_build(const Config *cfg, int release, const char *build_dir,
     fs_mkdir(build_dir);
     fs_mkdir(out_dir);
 
-    char src_files[MAX_SRC_FILES][512];
-    int src_count = 0;
-    fs_collect_sources(cfg->src_dir, src_files, MAX_SRC_FILES, &src_count);
-
-    /* collect generated sources */
     char gen_dir[512];
     snprintf(gen_dir, sizeof(gen_dir), "%s/gen", build_dir);
-    if (fs_exists(gen_dir)) {
-        int gen_count = 0;
-        fs_collect_sources(gen_dir, src_files + src_count,
-                           MAX_SRC_FILES - src_count, &gen_count);
-        src_count += gen_count;
-    }
+    char src_files[MAX_SRC_FILES][512];
+    int src_count = collect_project_sources(cfg, gen_dir, src_files);
 
     if (src_count == 0) {
         err("no source files found in %s/", cfg->src_dir);
@@ -182,7 +199,7 @@ int c_build(const Config *cfg, int release, const char *build_dir,
 
     char includes[4096];
     build_include_flags(cfg, pkg_dir, config_file, includes,
-                        sizeof(includes), fw);
+                        sizeof(includes), NULL);
 
     /* add generated source include path */
     if (fs_exists(gen_dir)) {
@@ -200,17 +217,13 @@ int c_build(const Config *cfg, int release, const char *build_dir,
 
     /* library mode: compile own sources to objects, archive to lib<name>.a */
     if (strcmp(cfg->type, "lib") == 0) {
-        char obj_dir[512];
-        snprintf(obj_dir, sizeof(obj_dir), "%s/obj", out_dir);
-
         char out_a[512];
         snprintf(out_a, sizeof(out_a), "%s/lib%s.a", out_dir, cfg->name);
 
         info("Compiling", "%s (%s lib)", cfg->name,
              release ? "release" : "debug");
         if (archive_objects(cc->cc, cc->cflags, pkg_defines, mode_flags,
-                            includes, src_files, src_count,
-                            obj_dir, out_a) != 0)
+                            includes, src_files, src_count, out_a) != 0)
             return -1;
 
         info("Finished", "%s", out_a);
@@ -225,7 +238,7 @@ int c_build(const Config *cfg, int release, const char *build_dir,
     int lib_archive_count = 0;
 
     for (int i = 0; i < cfg->dep_count; i++) {
-        if (dep_is_lib(&cfg->deps[i], pkg_dir, config_file, fw)) {
+        if (dep_is_lib(&cfg->deps[i], pkg_dir, config_file)) {
             char base[512];
             build_dep_base(&cfg->deps[i], pkg_dir, base, sizeof(base));
 
@@ -234,7 +247,7 @@ int c_build(const Config *cfg, int release, const char *build_dir,
             snprintf(dep_cfg_path, sizeof(dep_cfg_path), "%s/%s",
                      base, config_file);
             Config dep_cfg;
-            if (config_load(dep_cfg_path, &dep_cfg, fw) != 0) {
+            if (config_load(dep_cfg_path, &dep_cfg, NULL) != 0) {
                 err("cannot load lib config: %s", dep_cfg_path);
                 return -1;
             }
@@ -257,16 +270,15 @@ int c_build(const Config *cfg, int release, const char *build_dir,
 
             /* the lib's include flags (its public headers) */
             char lib_inc[2048];
+            int lib_include_count = dep_cfg.include_count;
+            dep_cfg.include_count = 0;
             build_include_flags(&dep_cfg, pkg_dir, config_file, lib_inc,
-                                sizeof(lib_inc), fw);
+                                sizeof(lib_inc), NULL);
             int lioff = (int)strlen(lib_inc);
-            for (int j = 0; j < dep_cfg.include_count; j++)
+            for (int j = 0; j < lib_include_count; j++)
                 lioff += snprintf(lib_inc + lioff, sizeof(lib_inc) - lioff,
                                   "-I%s/%s ", base, dep_cfg.includes[j]);
 
-            char dep_obj_dir[512];
-            snprintf(dep_obj_dir, sizeof(dep_obj_dir), "%s/deps/%s",
-                     out_dir, cfg->deps[i].name);
             char dep_a[512];
             snprintf(dep_a, sizeof(dep_a), "%s/lib%s.a",
                      out_dir, cfg->deps[i].name);
@@ -274,8 +286,7 @@ int c_build(const Config *cfg, int release, const char *build_dir,
             info("Compiling", "%s (%s lib)", cfg->deps[i].name,
                  release ? "release" : "debug");
             if (archive_objects(cc->cc, cc->cflags, pkg_defines, mode_flags,
-                                lib_inc, lib_srcs, lib_src_count,
-                                dep_obj_dir, dep_a) != 0)
+                                lib_inc, lib_srcs, lib_src_count, dep_a) != 0)
                 return -1;
 
             strncpy(lib_archives[lib_archive_count++], dep_a, 511);
@@ -290,7 +301,7 @@ int c_build(const Config *cfg, int release, const char *build_dir,
             strncpy(single.src_dir, cfg->src_dir, MAX_PATH_LEN - 1);
             build_collect_pkg_sources(&single, pkg_dir, config_file,
                                       one_dep_files, MAX_SRC_FILES,
-                                      &one_count, fw);
+                                      &one_count, NULL);
             for (int j = 0; j < one_count && pkg_count < MAX_SRC_FILES; j++)
                 strncpy(pkg_files[pkg_count++], one_dep_files[j], 511);
         }
@@ -362,27 +373,17 @@ int c_test(const Config *cfg, int release, const char *build_dir,
     if (build_transpile(cfg, build_dir) != 0)
         return 1;
 
-    /* collect project sources (excluding main.c) */
-    char src_files[MAX_SRC_FILES][512];
-    int src_count = 0;
-    fs_collect_sources(cfg->src_dir, src_files, MAX_SRC_FILES, &src_count);
-
-    /* collect generated sources */
     char gen_dir[512];
     snprintf(gen_dir, sizeof(gen_dir), "%s/gen", build_dir);
     int has_gen = fs_exists(gen_dir);
-    if (has_gen) {
-        int gen_count = 0;
-        fs_collect_sources(gen_dir, src_files + src_count,
-                           MAX_SRC_FILES - src_count, &gen_count);
-        src_count += gen_count;
-    }
+    char src_files[MAX_SRC_FILES][512];
+    int src_count = collect_project_sources(cfg, gen_dir, src_files);
 
     /* collect package sources */
     char pkg_files[MAX_SRC_FILES][512];
     int pkg_count = 0;
     build_collect_pkg_sources(cfg, pkg_dir, config_file, pkg_files,
-                              MAX_SRC_FILES, &pkg_count, fw);
+                              MAX_SRC_FILES, &pkg_count, NULL);
 
     info("Testing", "%s v%s", cfg->name, cfg->version);
 
@@ -424,7 +425,7 @@ int c_test(const Config *cfg, int release, const char *build_dir,
             snprintf(pcfg, sizeof(pcfg), "%s/%s", base, config_file);
             if (fs_exists(pcfg)) {
                 Config pkg_cfg;
-                if (config_load(pcfg, &pkg_cfg, fw) == 0) {
+                if (config_load(pcfg, &pkg_cfg, NULL) == 0) {
                     for (int j = 0; j < pkg_cfg.include_count; j++) {
                         char inc[512];
                         snprintf(inc, sizeof(inc), "%s/%s",
@@ -474,12 +475,11 @@ int c_test(const Config *cfg, int release, const char *build_dir,
             snprintf(plp, sizeof(plp), "%s/%s", base, config_file);
             if (!fs_exists(plp)) continue;
             Config pc;
-            if (config_load(plp, &pc, fw) == 0) {
-                CConfig *pcc = (CConfig *)fw->custom_data;
-                if (strlen(pcc->ldflags) > 0)
-                    off += snprintf(cmd + off, sizeof(cmd) - off,
-                                    " %s", pcc->ldflags);
-            }
+            CConfig package;
+            if (load_package_config(plp, &pc, fw, &package) == 0 &&
+                package.ldflags[0])
+                off += snprintf(cmd + off, sizeof(cmd) - off,
+                                " %s", package.ldflags);
         }
 
         /* compile */
