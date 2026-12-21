@@ -128,6 +128,16 @@ members by their local path dependencies and reports which builds succeeded.
 
 Mode flags are appended **after** your `cflags`.
 
+### Library build jobs
+
+On the development branch, the C builder compiles independent sources in a
+static library in parallel. This also applies to static-library dependencies
+built for an executable. The default is one compiler per online CPU, up to
+eight. Set `GOOSE_JOBS` from 1 to 256 to choose the limit. Use
+`GOOSE_JOBS=1` for a compiler wrapper that requires serial execution.
+
+See [self-build performance](selfhost.md#self-build-performance) for timings.
+
 ## Generated files
 
 | File | Purpose | Commit? |

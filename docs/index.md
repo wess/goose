@@ -1,6 +1,9 @@
-# Goose Documentation
+# Goose and libgoose
 
-Goose has two parts, documented separately.
+Goose is the CLI for building C projects. Libgoose is the C library that powers
+it. Use the CLI for your C projects, or use the library to write a package
+manager for a language, a collection of templates, or the finest bundle of
+treasure maps ever tagged in Git.
 
 ## [Package Manager](packagemanager/index.md)
 
@@ -14,10 +17,13 @@ The `goose` CLI — a Cargo-inspired build tool and package manager for C. Start
 - [Packages](packagemanager/packages.md) — authoring and publishing libraries
 - [Plugins](packagemanager/plugins.md) — flex, bison, and custom transpilers
 
-## [Library](library/index.md)
+## [libgoose](library/index.md)
 
-`libgoose.a` — the framework core, language-agnostic. Start here if you want to embed goose in your own tool or build a Cargo-like manager for a different language.
+Link `libgoose.a` to use manifests, Git and local dependencies, lock files, and
+CLI dispatch in your own tool. Register callbacks to define what your packages
+do when someone builds, tests, or installs them.
 
+- [Build your own package manager](library/create.md) — write a CLI that catalogs reusable template packs
 - [Overview](library/index.md) — what ships, when to use it
 - [Getting Started](library/start.md) — a minimal working consumer
 - [Framework](library/framework.md) — `GooseFramework`, callbacks, lifecycle

@@ -4,6 +4,9 @@
 #include <string.h>
 #include <stdlib.h>
 #include <ctype.h>
+#include <errno.h>
+#include <spawn.h>
+#include <sys/wait.h>
 #include <unistd.h>
 #include "config.h"
 #include "../headers/config.h"
@@ -11,6 +14,8 @@
 #include "../headers/framework.h"
 #include "../headers/fs.h"
 #include "../headers/color.h"
+
+extern char **environ;
 
 static int load_package_config(const char *path, Config *cfg,
                                GooseFramework *fw, CConfig *package) {
@@ -63,13 +68,72 @@ static int dep_is_lib(const Dependency *dep, const char *pkg_dir,
     return strcmp(pkg_cfg.type, "lib") == 0;
 }
 
-/* compile a list of sources to objects in obj_dir, then archive into out_a.
- * returns 0 on success. */
+static int archive_job_count(void) {
+    const char *setting = getenv("GOOSE_JOBS");
+    if (setting) {
+        char *end;
+        long jobs = strtol(setting, &end, 10);
+        if (setting == end || *end || jobs < 1 || jobs > MAX_SRC_FILES) {
+            err("GOOSE_JOBS must be an integer from 1 to %d", MAX_SRC_FILES);
+            return -1;
+        }
+        return (int)jobs;
+    }
+
+    long cpus = sysconf(_SC_NPROCESSORS_ONLN);
+    if (cpus < 1) return 1;
+    return cpus < 8 ? (int)cpus : 8;
+}
+
+static int compile_archive_objects(const char *compiler, const char *obj_dir,
+                                   char srcs[][512], int src_count, int jobs) {
+    pid_t children[MAX_SRC_FILES];
+    fflush(stdout);
+
+    for (int first = 0; first < src_count; first += jobs) {
+        int started = 0;
+        int failed = 0;
+        for (; started < jobs && first + started < src_count; started++) {
+            int i = first + started;
+            /* Source files in different directories can share a basename. */
+            char cmd[16384];
+            snprintf(cmd, sizeof(cmd), "%s -c '%s' -o '%s/%d.o'",
+                     compiler, srcs[i], obj_dir, i);
+            char *const args[] = {"sh", "-c", cmd, NULL};
+            int error = posix_spawn(&children[started], "/bin/sh", NULL, NULL,
+                                    args, environ);
+            if (error != 0) {
+                err("cannot start compiler for %s: %s", srcs[i], strerror(error));
+                failed = 1;
+                break;
+            }
+        }
+
+        /* Wait for our children before the caller publishes or removes objects. */
+        for (int i = 0; i < started; i++) {
+            int status;
+            pid_t child;
+            do {
+                child = waitpid(children[i], &status, 0);
+            } while (child < 0 && errno == EINTR);
+            if (child < 0 || !WIFEXITED(status) || WEXITSTATUS(status) != 0) {
+                err("compilation failed: %s", srcs[first + i]);
+                failed = 1;
+            }
+        }
+        if (failed) return -1;
+    }
+    return 0;
+}
+
 static int archive_objects(const char *cc, const char *cflags,
                            const char *defines, const char *mode_flags,
                            const char *includes,
                            char srcs[][512], int src_count,
                            const char *out_a) {
+    int jobs = archive_job_count();
+    if (jobs < 0) return -1;
+
     char obj_dir[1024];
     snprintf(obj_dir, sizeof(obj_dir), "%s.XXXXXX", out_a);
     if (!mkdtemp(obj_dir)) {
@@ -81,24 +145,15 @@ static int archive_objects(const char *cc, const char *cflags,
     snprintf(archive, sizeof(archive), "%s/lib.a", obj_dir);
     char arcmd[16384];
     int off = snprintf(arcmd, sizeof(arcmd), "cd '%s' && ar rcs lib.a", obj_dir);
+    char compiler[8192];
+    snprintf(compiler, sizeof(compiler), "%s %s %s %s %s",
+             cc, cflags, defines, mode_flags, includes);
 
     int result = -1;
-    for (int i = 0; i < src_count; i++) {
-        /* Source files in different directories can share a basename. */
-        char object[32];
-        snprintf(object, sizeof(object), "%d.o", i);
-
-        char cmd[16384];
-        snprintf(cmd, sizeof(cmd), "%s %s %s %s %s -c '%s' -o '%s/%s'",
-                 cc, cflags, defines, mode_flags, includes, srcs[i], obj_dir,
-                 object);
-        fflush(stdout);
-        if (system(cmd) != 0) {
-            err("compilation failed: %s", srcs[i]);
-            goto cleanup;
-        }
-        off += snprintf(arcmd + off, sizeof(arcmd) - off, " %s", object);
-    }
+    if (compile_archive_objects(compiler, obj_dir, srcs, src_count, jobs) != 0)
+        goto cleanup;
+    for (int i = 0; i < src_count; i++)
+        off += snprintf(arcmd + off, sizeof(arcmd) - off, " %d.o", i);
 
     fflush(stdout);
     if (system(arcmd) != 0 || rename(archive, out_a) != 0) {

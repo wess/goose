@@ -6,6 +6,11 @@ Goose scaffolds C projects, manages Git and local dependencies, and runs builds,
 tests, and tasks from `goose.yaml`. Since v0.2.0, Goose can build its own CLI and
 static library.
 
+**libgoose** is the C framework under the CLI. Link `libgoose.a` to build a
+package manager for whatever you need to ship. Give your shaders, templates,
+or suspiciously well-organized treasure maps their own `add`, `build`, and
+`task` commands. [Build your own package manager](docs/library/create.md).
+
 [![A pixel-art goose explores a jungle at sunset](site/assets/trail.png)](https://wess.io/goose/)
 
 [Project site](https://wess.io/goose/) · [Documentation](docs/index.md) · [Releases](https://github.com/wess/goose/releases)
@@ -24,7 +29,7 @@ static library.
 - **Plugin system** -- Custom transpilers for `.l`, `.y`, or any file extension
 - **CMake conversion** -- Auto-converts `CMakeLists.txt` packages to `goose.yaml`
 - **Install command** -- Build and install binaries to your system
-- **Library mode** -- `libgoose.a` is a generic framework. Build your own tool on top of `goose.yaml`, or wire up a Cargo-like package manager for a different language via callbacks
+- **Embeddable framework** -- libgoose provides manifest parsing, Git and local dependencies, lock files, and CLI dispatch. Use callbacks to define how your packages build and run.
 
 ## Install
 

@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- A [guide to building a package manager with libgoose](docs/library/create.md).
+
+### Changed
+- C static library builds compile independent source files in parallel. Set
+  `GOOSE_JOBS=1` to compile one source at a time.
+
 ## [0.2.0] - 2026-12-21
 
 Goose builds Goose! The build uses an installed Goose when available and can

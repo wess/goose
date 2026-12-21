@@ -1,8 +1,13 @@
-# libgoose.a
+# libgoose
 
-Goose ships as a CLI **and** a static library. The library is the framework itself — every `cmd_*`, the YAML parser, the git fetcher, the lock-file logic, the CMake converter, the filesystem helpers. The `goose` CLI is just a small `main()` that wires C to the framework.
+Goose is the build tool and package manager for C. Libgoose is the framework
+behind it, shipped as `libgoose.a` with public C headers. The `goose` executable
+wires a C toolchain into the same framework your own CLI can use.
 
-That means you can use `libgoose.a` for two different things.
+Use libgoose to build a package manager for your language, your template
+library, or a stockpile of suspiciously portable treasure maps. It handles
+manifests, Git and local dependencies, lock files, and the command loop. Your
+callbacks decide what building or installing a package means.
 
 ## Who this is for
 
@@ -14,9 +19,13 @@ You want to write a small tool that reads `goose.yaml`, audits dependencies, sca
 
 ### Language plugin authors
 
-You want to build a Cargo-like tool for Rust, Python, Zig, whatever. You'll fill in a `GooseFramework` with callbacks for your language's toolchain and inherit every verb (`new`, `build`, `run`, `test`, `add`, `install`, `clean`, `task`, `convert`) for free.
+Fill in a `GooseFramework` to give your project its own command name, manifest,
+and build rules. Libgoose supplies dependency and task commands. Register the
+callbacks for operations your packages support, such as `build`, `run`, `test`,
+and `install`.
 
-→ Start with [Framework](framework.md) and read `src/cc/` as the reference implementation.
+Start with [Build your own package manager](create.md), then use the
+[Framework reference](framework.md) to add callbacks.
 
 ## Install
 
@@ -45,7 +54,8 @@ Link with:
 cc myprogram.c -I/usr/local/include -L/usr/local/lib -lgoose -o myprogram
 ```
 
-`libgoose.a` includes vendored libyaml, so no runtime dependency.
+`libgoose.a` includes vendored libyaml. Homebrew, asdf, and the release archives
+also include the library and headers.
 
 ## Architecture at a glance
 
@@ -80,6 +90,7 @@ The framework handles everything language-agnostic. Language plugins plug in via
 
 ## Contents
 
+- [Build your own package manager](create.md) — a working CLI for reusable template packs
 - [Quickstart](start.md) — the minimal consumer
 - [Framework](framework.md) — `GooseFramework`, the 11 callbacks, lifecycle
 - [API Reference](api.md) — `config`, `pkg`, `lock`, `fs`, `build`, `cmake`, `color`

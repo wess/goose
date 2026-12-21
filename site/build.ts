@@ -18,8 +18,9 @@ const groups = [
     ["packagemanager/packages", "Author packages"],
     ["packagemanager/plugins", "Plugins"],
   ]],
-  ["Framework", [
+  ["libgoose", [
     ["library/index", "Overview"],
+    ["library/create", "Build a package manager"],
     ["library/start", "Quickstart"],
     ["library/framework", "Framework"],
     ["library/api", "API reference"],

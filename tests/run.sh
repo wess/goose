@@ -169,6 +169,15 @@ check "lib consumer builds with explicit sources" test -x "$CONS/build/debug/gre
 CONSRUN="$( cd "$CONS" && "$GOOSE" run 2>/dev/null )"
 echo "$CONSRUN" | grep -q "greet=42" && ok "archive links sources with the same basename" || bad "archive links sources with the same basename"
 
+cp "$LIB/build/debug/libgreet.a" "$WORK/original.a"
+printf '#error A source failed to compile\n' > "$LIB/src/broken.c"
+if ( cd "$LIB" && GOOSE_JOBS=2 "$GOOSE" build ) >/dev/null 2>&1; then
+    bad "parallel library build rejects a failed compile"
+else
+    ok "parallel library build rejects a failed compile"
+fi
+check "failed library build preserves the previous archive" cmp "$WORK/original.a" "$LIB/build/debug/libgreet.a"
+
 # --- workspace: builds all members in dependency order ---
 WS="$WORK/ws"
 mkdir -p "$WS/corelib/src" "$WS/corelib/include" "$WS/tool/src"
