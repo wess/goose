@@ -107,3 +107,7 @@ revision tracked in `nest.lock`. The same build callback can handle both.
 To take the example further, give `build` a real output format or register an
 install callback that copies the catalog and templates into an application.
 See the [callback reference](framework.md) and [API reference](api.md).
+
+For a larger project, follow the [Nimp tutorial](nimp/index.md). Nimp uses the
+same framework for its native launcher and delegates npm-compatible package
+commands to a Node.js engine.

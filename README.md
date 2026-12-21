@@ -11,6 +11,10 @@ package manager for whatever you need to ship. Give your shaders, templates,
 or suspiciously well-organized treasure maps their own `add`, `build`, and
 `task` commands. [Build your own package manager](docs/library/create.md).
 
+[Nimp](https://github.com/wess/nimp) uses libgoose to launch an npm-compatible
+package manager for Node.js. The [Nimp tutorial](docs/library/nimp/index.md)
+walks through a real workspace, a native build, and a small extension.
+
 [![A pixel-art goose explores a jungle at sunset](site/assets/trail.png)](https://wess.io/goose/)
 
 [Project site](https://wess.io/goose/) · [Documentation](docs/index.md) · [Releases](https://github.com/wess/goose/releases)

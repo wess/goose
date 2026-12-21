@@ -24,6 +24,7 @@ CLI dispatch in your own tool. Register callbacks to define what your packages
 do when someone builds, tests, or installs them.
 
 - [Build your own package manager](library/create.md) — write a CLI that catalogs reusable template packs
+- [Nimp tutorial](library/nimp/index.md) — use and extend a Node.js package manager built with Goose
 - [Overview](library/index.md) — what ships, when to use it
 - [Getting Started](library/start.md) — a minimal working consumer
 - [Framework](library/framework.md) — `GooseFramework`, callbacks, lifecycle

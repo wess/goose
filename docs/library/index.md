@@ -27,6 +27,10 @@ and `install`.
 Start with [Build your own package manager](create.md), then use the
 [Framework reference](framework.md) to add callbacks.
 
+For a working package manager you can use on Node.js projects, follow the
+[Nimp tutorial](nimp/index.md). It shows how to embed libgoose in a native
+launcher and hand package commands to a separate runtime.
+
 ## Install
 
 Build from source — `make install` drops the binary, static lib, and headers:

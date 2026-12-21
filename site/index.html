@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Goose is a Cargo-inspired build tool and package manager for C. Build, test, and manage dependencies from goose.yaml.">
+  <meta name="description" content="Build and test C projects with Goose. Learn how Nimp uses libgoose to power an npm-compatible package manager for Node.js.">
   <meta name="theme-color" content="#241b2a">
   <title>Goose · A build tool and package manager for C</title>
   <link rel="icon" href="assets/goose.png">
@@ -91,6 +91,24 @@ asdf set goose {{version}}</code></pre>
 brew install goose</code></pre>
         <pre data-panel="shell" hidden><code>curl -fsSL https://github.com/wess/goose/releases/latest/download/install.sh | sh</code></pre>
       </div>
+    </section>
+
+    <section class="wrap showcase" id="nimp" aria-labelledby="nimp-title">
+      <div>
+        <p class="project-kind">Built with Goose</p>
+        <h2 id="nimp-title">Nimp</h2>
+        <p>An npm-compatible package manager for Node.js. Its native launcher uses libgoose for command dispatch and YAML tasks.</p>
+        <div class="actions">
+          <a class="button primary" href="docs/library/nimp/index.html">Follow the tutorial</a>
+          <a class="textlink" href="https://github.com/wess/nimp">Nimp on GitHub <span aria-hidden="true">↗</span></a>
+        </div>
+      </div>
+      <figure class="terminal">
+        <figcaption class="terminal-top">From the tutorial workspace</figcaption>
+        <pre><code>nimp --filter '@workshop/app...' test
+nimp install --immutable --offline
+nimp task check</code></pre>
+      </figure>
     </section>
 
     <section class="wrap manuals" aria-label="Explore the documentation">

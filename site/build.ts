@@ -26,6 +26,11 @@ const groups = [
     ["library/api", "API reference"],
     ["library/examples", "Examples"],
   ]],
+  ["Nimp tutorial", [
+    ["library/nimp/index", "Meet Nimp"],
+    ["library/nimp/workspace", "Build a Node workspace"],
+    ["library/nimp/build", "Build and extend Nimp"],
+  ]],
 ] as const;
 
 function escapeHtml(text: string) {
