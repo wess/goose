@@ -76,7 +76,7 @@ Open `src/node/entry.js` and add this import with the others:
 import { readFile } from 'node:fs/promises'
 ```
 
-Inside `main(argv)`, insert this block before `const opts = options(argv)`:
+Inside `main(argv)`, insert this block just before the call to `runEngine`:
 
 ```js
 if (argv[0] === 'manifest') {
