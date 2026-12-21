@@ -55,7 +55,7 @@ asdf install goose latest
 asdf set goose latest
 ```
 
-In the Goose checkout, `asdf install` uses the version pinned in `.tool-versions`.
+In the Goose checkout, `asdf install goose` uses the version pinned in `.tool-versions`.
 The asdf package includes the CLI, `libgoose.a`, and public headers.
 
 **Package managers:**

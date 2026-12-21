@@ -11,15 +11,15 @@ Goose 0.2.0 can compile its own CLI and static library. You need a C11 compiler,
 ./scripts/build --release
 ```
 
-The script uses Goose 0.2.0 or newer if it finds it on `PATH`. If the executable
-is missing or too old, `make cli` builds a bootstrap binary at `build/goose`.
-That binary then runs Goose's own build.
+The script uses Goose 0.2.0 or newer from `PATH` or the version selected by asdf.
+If neither provides a compatible executable, `make cli` builds a bootstrap
+binary at `build/goose`. That binary then runs Goose's own build.
 
 With asdf, add the plugin and install the version pinned by the checkout.
 
 ```sh
 asdf plugin add goose https://github.com/wess/goose.git
-asdf install
+asdf install goose
 asdf exec goose --version
 ```
 
