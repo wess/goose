@@ -281,7 +281,8 @@ int c_build(const Config *cfg, int release, const char *build_dir,
         int capacity = is_lib ? MAX_SRC_FILES : MAX_SRC_FILES - pkg_count;
         int count = has_config ? dep_cfg.source_count : 0;
         if (count > 0) {
-            if (count > capacity) count = capacity;
+            if (count > capacity)
+                count = capacity;
             for (int j = 0; j < count; j++)
                 snprintf(files[j], sizeof(files[j]), "%s/%s", base, dep_cfg.sources[j]);
         } else {
@@ -297,19 +298,18 @@ int c_build(const Config *cfg, int release, const char *build_dir,
         char lib_inc[2048];
         int lib_include_count = dep_cfg.include_count;
         dep_cfg.include_count = 0;
-        build_include_flags(&dep_cfg, pkg_dir, config_file, lib_inc,
-                            sizeof(lib_inc), NULL);
+        build_include_flags(&dep_cfg, pkg_dir, config_file, lib_inc, sizeof(lib_inc), NULL);
         int lioff = (int)strlen(lib_inc);
         for (int j = 0; j < lib_include_count; j++)
-            lioff += snprintf(lib_inc + lioff, sizeof(lib_inc) - lioff,
-                              "-I%s/%s ", base, dep_cfg.includes[j]);
+            lioff += snprintf(lib_inc + lioff, sizeof(lib_inc) - lioff, "-I%s/%s ", base,
+                              dep_cfg.includes[j]);
 
         char *dep_a = lib_archives[lib_archive_count];
         snprintf(dep_a, sizeof(lib_archives[0]), "%s/lib%s.a", out_dir, dep->name);
 
         info("Compiling", "%s (%s lib)", dep->name, release ? "release" : "debug");
-        if (archive_objects(cc->cc, cc->cflags, pkg_defines, mode_flags,
-                            lib_inc, lib_srcs, count, dep_a) != 0)
+        if (archive_objects(cc->cc, cc->cflags, pkg_defines, mode_flags, lib_inc, lib_srcs, count,
+                            dep_a) != 0)
             return -1;
         lib_archive_count++;
     }
