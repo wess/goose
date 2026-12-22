@@ -92,7 +92,7 @@ Run the new command from the Nimp checkout:
 ./bin/nimp manifest
 ```
 
-It prints `nimp@0.1.0`. The built launcher already hands package commands
+It prints `@wesscope/nimp@0.1.0`. The built launcher already hands package commands
 to that JavaScript file. A change to the native C launcher goes through
 `./scripts/build` again.
 
@@ -129,11 +129,11 @@ the archive into a separate directory and run your command:
 
 ```sh
 mkdir -p build/unpacked
-tar -xzf build/dist/nimp-0.1.0.tgz -C build/unpacked
+tar -xzf build/dist/wesscope-nimp-0.1.0.tgz -C build/unpacked
 node build/unpacked/package/bin/nimp manifest
 ```
 
-The extracted program prints `nimp@0.1.0`. It reads the manifest in the
+The extracted program prints `@wesscope/nimp@0.1.0`. It reads the manifest in the
 working directory.
 
 See [Nimp's repository](https://github.com/wess/nimp) for source, tests, and

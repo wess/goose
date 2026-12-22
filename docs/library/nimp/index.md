@@ -16,10 +16,12 @@ source and add a command of your own.
 ## Install Nimp
 
 You need Node.js 20.17 or later in the 20.x line, or Node.js 22.9 and newer.
-Open a [successful Nimp CI run](https://github.com/wess/nimp/actions/workflows/ci.yml?query=branch%3Amain+is%3Asuccess)
-and download your platform's artifact. This tutorial uses Nimp 0.1.0. Extract
-the downloaded ZIP so that `nimp-0.1.0.tgz` is in your working directory.
-The tarball already contains its Node dependencies.
+Install Nimp 0.1.0 from npm with `npm install --global @wesscope/nimp@0.1.0`,
+or follow the offline installation below. Download `nimp-0.1.0.tgz` from the
+[GitHub release](https://github.com/wess/nimp/releases/tag/v0.1.0) into your
+working directory. The tarball already contains its Node dependencies. See
+the [Nimp installation guide](https://wess.io/nimp/docs/start.html) for the
+release checksum.
 
 The shell examples below use macOS or Linux syntax. In the directory containing
 the tarball, run:
