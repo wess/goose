@@ -1,8 +1,8 @@
 class Goose < Formula
   desc "A Cargo-inspired package manager and build tool for C"
   homepage "https://github.com/wess/goose"
-  url "https://github.com/wess/goose/archive/v0.2.0.tar.gz"
-  sha256 "5e009f1e1eadfa0618b75422f662113b829756a84e1734029c638e1deee99847"
+  url "https://github.com/wess/goose/archive/v0.3.0.tar.gz"
+  sha256 "789f2374ff8fd866b4c721cbbb5aadd5bc1faa8f2374daa09b3327e00cdaa117"
   license "MIT"
 
   def install
