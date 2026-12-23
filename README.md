@@ -44,8 +44,8 @@ walks through a real workspace, a native build, and a small extension.
 **Homebrew (macOS):**
 
 ```sh
-brew tap wess/goose
-brew install goose
+brew tap wess/goose https://github.com/wess/goose.git
+brew install wess/goose/goose
 ```
 
 **Shell script:**

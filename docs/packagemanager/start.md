@@ -5,8 +5,8 @@
 **Homebrew (macOS):**
 
 ```sh
-brew tap wess/goose
-brew install goose
+brew tap wess/goose https://github.com/wess/goose.git
+brew install wess/goose/goose
 ```
 
 **Shell script (macOS / Linux):**
