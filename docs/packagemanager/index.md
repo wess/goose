@@ -10,7 +10,7 @@
 - [Configuration](configuration.md) — `goose.yaml` schema and defaults
 - [Dependencies](dependencies.md) — adding git/path deps, the lock file, CMake packages
 - [Packages](packages.md) — publishing your own library for others to consume
-- [Plugins](plugins.md) — custom transpilers (`flex`, `bison`, anything)
+- [Source transforms](plugins.md) — opt in for ordinary C files or a custom extension
 
 ## What goose gives you
 

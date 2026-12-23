@@ -44,9 +44,10 @@ static int build_member(const char *member_dir, int release,
         lock_load(fw->lock_file, &lf);
         if (pkg_fetch_all(&cfg, &lf, fw) == 0) {
             lock_save(fw->lock_file, &lf);
-            if (fw->on_transpile)
-                fw->on_transpile(&cfg, fw->build_dir, fw->userdata);
-            if (fw->on_build)
+            if (fw->on_transpile &&
+                fw->on_transpile(&cfg, fw->build_dir, fw->userdata) != 0)
+                rc = 1;
+            else if (fw->on_build)
                 rc = fw->on_build(&cfg, release, fw->build_dir, fw->pkg_dir,
                                   fw->config_file, fw->userdata) != 0 ? 1 : 0;
             else
@@ -163,8 +164,9 @@ int cmd_build(int argc, char **argv, GooseFramework *fw) {
 
     lock_save(fw->lock_file, &lf);
 
-    if (fw->on_transpile)
-        fw->on_transpile(&cfg, fw->build_dir, fw->userdata);
+    if (fw->on_transpile &&
+        fw->on_transpile(&cfg, fw->build_dir, fw->userdata) != 0)
+        return 1;
 
     if (!fw->on_build) {
         err("no build callback registered");

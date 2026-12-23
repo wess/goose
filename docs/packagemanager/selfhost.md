@@ -1,7 +1,8 @@
 # Build Goose with Goose
 
-Goose 0.2.0 can compile its own CLI and static library. You need a C11 compiler,
-`ar`, and a POSIX shell. Make is needed for the fallback build on a fresh machine.
+Goose has built its own CLI and static library since 0.2.0. You need a C11
+compiler, `ar`, and a POSIX shell. The bootstrap build also uses Make.
+The functional suite uses Python 3 to exercise the pipes plugin.
 
 ## Build from a checkout
 
@@ -37,9 +38,9 @@ CLI version from `VERSION`.
 
 ## Self-build performance
 
-On the development branch, Goose compiles independent C files in a library
-in parallel. Its own build spends most of its time compiling `libgoose.a`,
-including vendored libyaml.
+Goose 0.3.0 compiles independent C files in a library in parallel. Its own
+build spends most of its time compiling `libgoose.a`, including vendored libyaml.
+The comparison below used a development build before 0.3.0.
 
 | Self-build | Goose 0.2.0 | Development build |
 |------------|-------------|-------------------|
@@ -54,7 +55,7 @@ Each run alternated between executables, starting with an empty `build/`
 directory for the clean build and rerunning immediately for the repeat.
 Goose recompiles the sources on both runs.
 
-Build the development CLI and pass a job limit to reproduce the current build
+Build the CLI and pass a job limit to run the current build
 with a different amount of parallelism.
 
 ```sh

@@ -41,11 +41,13 @@ goose build -r        # shorthand
 | Debug | `-g -DDEBUG` | `build/debug/<name>` |
 | Release | `-O2 -DNDEBUG` | `build/release/<name>` |
 
-Before compiling, goose fetches missing dependencies and syncs `goose.lock`. If plugins are configured, matching sources are transpiled to `build/gen/` first — see [Plugins](plugins.md).
+Before compiling, Goose fetches missing dependencies, syncs `goose.lock`, and
+applies any configured [source transforms](plugins.md). It writes generated C
+to `build/gen/`.
 
 ### `goose run`
 
-Build, then execute the binary.
+Build, applying any configured source transforms, then execute the binary.
 
 ```sh
 goose run              # debug
@@ -55,7 +57,9 @@ goose run -- arg1 arg2 # pass args to your binary
 
 ### `goose test`
 
-Compile and run every `.c` file in `tests/` as a standalone binary. Tests have access to all project sources (except `main.c`) and all package sources. Exit code 0 = pass.
+Compile and run each C source or configured plugin input in `tests/` as a
+standalone binary. Tests link the project's sources other than its `main`
+translation unit, along with its package sources. Exit code 0 indicates success.
 
 ```sh
 goose test             # debug

@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
+#include <errno.h>
 #include <sys/stat.h>
 #include <dirent.h>
 #include <unistd.h>
@@ -9,8 +10,10 @@
 int fs_mkdir(const char *path) {
     struct stat st;
     if (stat(path, &st) == 0)
+        return S_ISDIR(st.st_mode) ? 0 : -1;
+    if (mkdir(path, 0755) == 0)
         return 0;
-    return mkdir(path, 0755);
+    return errno == EEXIST && stat(path, &st) == 0 && S_ISDIR(st.st_mode) ? 0 : -1;
 }
 
 int fs_exists(const char *path) {
@@ -22,9 +25,31 @@ int fs_rmrf(const char *path) {
     if (!fs_exists(path))
         return 0;
 
-    char cmd[1024];
-    snprintf(cmd, sizeof(cmd), "rm -rf '%s'", path);
-    return system(cmd);
+    size_t capacity = 4 * strlen(path) + sizeof("rm -rf -- ''");
+    char *cmd = malloc(capacity);
+    if (!cmd)
+        return -1;
+    strcpy(cmd, "rm -rf -- ");
+    fs_shell_quote(path, cmd + strlen(cmd));
+    int result = system(cmd);
+    free(cmd);
+    return result;
+}
+
+/* The destination needs space for up to four bytes per input byte, plus three. */
+void fs_shell_quote(const char *value, char *quoted) {
+    *quoted++ = '\'';
+    while (*value) {
+        if (*value == '\'') {
+            memcpy(quoted, "'\\''", 4);
+            quoted += 4;
+        } else {
+            *quoted++ = *value;
+        }
+        value++;
+    }
+    *quoted++ = '\'';
+    *quoted = '\0';
 }
 
 int fs_write_file(const char *path, const char *content) {

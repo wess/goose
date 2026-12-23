@@ -142,16 +142,18 @@ int fs_write_file(const char *path, const char *content);
 int fs_collect_sources(const char *dir, char files[][512], int max, int *count);
 int fs_collect_ext(const char *dir, const char *ext,
                    char files[][512], int max, int *count);
+void fs_shell_quote(const char *value, char *quoted);
 ```
 
 | | |
 |---|---|
 | `fs_mkdir(path)` | Create a single directory (mode `0755`). No-op if it exists. Not recursive — call for each parent. |
 | `fs_exists(path)` | Non-zero if `stat` succeeds. |
-| `fs_rmrf(path)` | `rm -rf 'path'` via `system()`. |
+| `fs_rmrf(path)` | Remove a file or directory tree with `system()` and a shell-quoted path. |
 | `fs_write_file(path, content)` | Overwrite `path` with `content`. |
 | `fs_collect_sources(dir, files, max, count)` | Recursively find all `.c` under `dir`. Writes up to `max` paths into `files`. |
 | `fs_collect_ext(dir, ext, files, max, count)` | Same, for any extension. Pass `ext` including the dot (`.h`, `.rs`). |
+| `fs_shell_quote(value, quoted)` | Write one shell argument, including its quotes. Allow at least `4 * strlen(value) + 3` bytes for the result. |
 
 ## `<goose/headers/build.h>` — shared build helpers
 
@@ -175,7 +177,7 @@ int  build_transpile(const Config *cfg, const char *build_dir);
 | `build_dep_base(dep, pkg_dir, buf, n)` | Write the base directory for a dependency into `buf`: `dep->path` for path deps, `{pkg_dir}/{dep->name}` for git deps. |
 | `build_collect_pkg_sources(cfg, pkg_dir, cfg_file, files, max, count, fw)` | Walk every dep, collect source files. Prefers each package's explicit `sources:` list, else recursive `.c` scan. |
 | `build_include_flags(cfg, pkg_dir, cfg_file, buf, n, fw)` | Build a string of `-I` flags covering project + every package's declared includes. |
-| `build_transpile(cfg, build_dir)` | Run every plugin in `cfg->plugins` against matching files, write outputs to `{build_dir}/gen/`. |
+| `build_transpile(cfg, build_dir)` | Run configured plugins against matching project files and regenerate `{build_dir}/gen/`. |
 
 ## `<goose/headers/cmake.h>` — CMakeLists.txt converter
 
@@ -246,13 +248,12 @@ int cmd_task   (int argc, char **argv, GooseFramework *fw);
 
 ## `<goose/headers/main.h>` — version
 
-```c
-#define GOOSE_VERSION "0.1.1"   // resolved from the VERSION file at build time
-```
+The build sets `GOOSE_VERSION_FROM_FILE` from the repository's `VERSION` file.
+The header exposes that value as `GOOSE_VERSION`.
 
 ## Compatibility notes
 
-- All structs are stack-friendly; the only heap allocation is `goose_framework_new()`.
-- Shell commands quote paths with single quotes. Paths containing `'` will break — don't pass them.
+- To allocate a framework, pair `goose_framework_new()` with `goose_framework_free()`.
+- Use `fs_shell_quote()` when adding paths to shell commands.
 - `pkg_fetch` requires `git` on `$PATH`; `fs_rmrf` uses `rm`.
 - Limits (`MAX_DEPS`, `MAX_SRC_FILES`, etc.) are fixed at compile time — bump them in `src/headers/config.h` and recompile if you need more.

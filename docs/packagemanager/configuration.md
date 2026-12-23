@@ -37,10 +37,7 @@ dependencies:
 plugins:
   lex:
     ext: ".l"
-    command: "flex"
-  yacc:
-    ext: ".y"
-    command: "bison -d"
+    command: "flex -t"
 
 tasks:
   demo: "./build/debug/myapp examples/demo.txt"
@@ -87,14 +84,16 @@ Exactly one of `git` or `path` per dependency. See [Dependencies](dependencies.m
 
 ## `plugins`
 
-Each plugin is `name: { ext, command }`:
+Each plugin declares a command and an optional extension.
 
 | Field | Description |
 |-------|-------------|
-| `ext` | File extension to match (include the dot: `.l`, `.y`) |
+| `ext` | Input extension including its leading dot. Defaults to `.c`. |
 | `command` | Shell command invoked per matching file |
 
-Before compilation, each matching file is run through the command; output `.c` lands in `build/gen/` and joins the main build. See [Plugins](plugins.md). Up to 16 plugins (`MAX_PLUGINS`).
+Before compilation, each matching file runs through the command. Goose writes
+the output to `build/gen/` and compiles it in place of the input. Up to 16
+plugins can be configured (`MAX_PLUGINS`). See [Source transforms](plugins.md).
 
 ## `tasks`
 

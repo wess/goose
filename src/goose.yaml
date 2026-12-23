@@ -1,6 +1,6 @@
 project:
   name: "goose"
-  version: "0.2.0"
+  version: "0.3.0"
   type: "lib"
 
 build:
@@ -21,6 +21,7 @@ build:
     - "fs.c"
     - "lock.c"
     - "pkg.c"
+    - "transpile.c"
     - "cc/build.c"
     - "cc/config.c"
     - "cc/init.c"

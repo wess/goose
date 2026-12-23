@@ -256,6 +256,91 @@ fi
 check "workspace built lib member archive" test -f "$WS/corelib/build/debug/libcorelib.a"
 check "workspace built binary member" test -x "$WS/tool/build/debug/tool"
 
+# --- source transforms ---
+PIPES="$WORK/pipes"
+mkdir -p "$PIPES"
+cp -R "$ROOT/examples/pipes/src" "$ROOT/examples/pipes/tests" \
+      "$ROOT/examples/pipes/tools" "$ROOT/examples/pipes/goose.yaml" \
+      "$ROOT/examples/pipes/port.txt" "$PIPES"
+PIPERUN="$( cd "$PIPES" && "$GOOSE" run 2>&1 )"
+if [ "$?" -eq 0 ] && printf '%s\n' "$PIPERUN" | grep -q '^port=8080$'; then
+    ok "run transforms ordinary .c on a clean checkout"
+else
+    printf '%s\n' "$PIPERUN" >&2
+    bad "run transforms ordinary .c on a clean checkout"
+fi
+check "generated C is available without overwriting the input" \
+    grep -F 'validate_port(' "$PIPES/build/gen/project/c/src/main.c"
+check "original C keeps its pipe expression" grep -F '|>' "$PIPES/src/main.c"
+if ( cd "$PIPES" && "$GOOSE" test && "$GOOSE" install --prefix "$WORK/install" ) >/dev/null 2>&1; then
+    ok "test and install transform ordinary .c"
+else
+    bad "test and install transform ordinary .c"
+fi
+
+mv "$PIPES/src/main.c" "$PIPES/src/main.cp"
+mv "$PIPES/tests/port.c" "$PIPES/tests/port.cp"
+printf '    ext: ".cp"\n' >> "$PIPES/goose.yaml"
+if ( cd "$PIPES" && "$GOOSE" build && "$GOOSE" test ) >/dev/null 2>&1; then
+    ok "custom extension transforms project and test files alongside ordinary C"
+else
+    bad "custom extension transforms project and test files alongside ordinary C"
+fi
+check "a new build clears outputs for the old extension" \
+    test ! -e "$PIPES/build/gen/project/c/src/main.c"
+
+TRANSFORM="$WORK/transforms"
+mkdir -p "$TRANSFORM/src/first" "$TRANSFORM/src/second"
+cat > "$TRANSFORM/goose.yaml" <<'YAML'
+project:
+  name: "transforms"
+  version: "0.1.0"
+build:
+  cflags: "-Wall -Wextra -std=c11 -x c"
+plugins:
+  copy:
+    command: "cat -u"
+YAML
+cat > "$TRANSFORM/src/main.c" <<'C'
+int first(void), second(void);
+int main(void) { return first() != 11 || second() != 22; }
+C
+printf '#define VALUE 11\n' > "$TRANSFORM/src/first/value.h"
+printf '#define VALUE 22\n' > "$TRANSFORM/src/second/value.h"
+printf '#include "value.h"\nint first(void) { return VALUE; }\n' > "$TRANSFORM/src/first/value.c"
+printf '#include "value.h"\nint second(void) { return VALUE; }\n' > "$TRANSFORM/src/second/value.c"
+printf 'int old(void) { return 0; }\n' > "$TRANSFORM/src/old.c"
+if ( cd "$TRANSFORM" && "$GOOSE" run ) >/dev/null 2>&1; then
+    ok "same basenames keep separate outputs and local headers"
+else
+    bad "same basenames keep separate outputs and local headers"
+fi
+rm "$TRANSFORM/src/old.c"
+if ( cd "$TRANSFORM" && "$GOOSE" build ) >/dev/null 2>&1 &&
+   [ ! -e "$TRANSFORM/build/gen/project/c/src/old.c" ]; then
+    ok "deleting an input removes its generated output"
+else
+    bad "deleting an input removes its generated output"
+fi
+
+cp "$TRANSFORM/build/debug/transforms" "$WORK/previous"
+cat > "$TRANSFORM/reject" <<'SH'
+cat "$1"
+exit 1
+SH
+cat >> "$TRANSFORM/goose.yaml" <<'YAML'
+  reject:
+    command: "sh ./reject"
+YAML
+if ( cd "$TRANSFORM" && "$GOOSE" build ) >/dev/null 2>&1; then
+    bad "build rejects a plugin that fails after writing C"
+else
+    ok "build rejects a plugin that fails after writing C"
+fi
+check "plugin failure preserves the previous binary" \
+    cmp "$WORK/previous" "$TRANSFORM/build/debug/transforms"
+check "plugin failure removes partial outputs" test ! -e "$TRANSFORM/build/gen"
+
 echo
 echo "results: $PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]

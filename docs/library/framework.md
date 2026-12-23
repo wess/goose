@@ -122,7 +122,10 @@ typedef int (*goose_transpile_fn)(const Config *cfg, const char *build_dir,
                                   void *userdata);
 ```
 
-Called at the start of `goose build` (before `on_build`). For C this dispatches the plugin system (flex/bison). If you don't use plugins, skip.
+Optional hook called by the framework before `on_build`. Return a nonzero value
+to abort the build. The C backend prepares its plugins inside the C build and
+test callbacks so they also apply when those callbacks are invoked by `run`
+and `install`.
 
 ### `on_init_template`
 

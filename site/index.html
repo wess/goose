@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Build and test C projects with Goose. Learn how Nimp uses libgoose to power an npm-compatible package manager for Node.js.">
+  <meta name="description" content="Build and test C projects with Goose. Run source transforms before compilation and try Elixir-style pipes in ordinary C files.">
   <meta name="theme-color" content="#241b2a">
   <title>Goose · A build tool and package manager for C</title>
   <link rel="icon" href="assets/goose.png">
@@ -25,7 +25,7 @@
   <main>
     <section class="hero wrap">
       <div class="intro">
-        <a class="release" href="https://github.com/wess/goose/releases/tag/v{{version}}">v{{version}} <span>·</span> Self-hosted</a>
+        <a class="release" href="https://github.com/wess/goose/releases/tag/v{{version}}">v{{version}} <span>·</span> C source transforms</a>
         <h1>Goose<span>.</span></h1>
         <h2>A build tool and package manager for C.</h2>
         <p>Scaffold, build, and test your C projects with one CLI and one <code>goose.yaml</code>.</p>
@@ -64,7 +64,7 @@
         <article>
           <code>goose test</code>
           <h2>Run your checks</h2>
-          <p>Discover C tests in <code>tests/</code> and put repeatable commands in named tasks.</p>
+          <p>Discover tests in <code>tests/</code>, including files that use your source transforms.</p>
         </article>
       </div>
     </section>
@@ -91,6 +91,23 @@ asdf set goose {{version}}</code></pre>
 brew install goose</code></pre>
         <pre data-panel="shell" hidden><code>curl -fsSL https://github.com/wess/goose/releases/latest/download/install.sh | sh</code></pre>
       </div>
+    </section>
+
+    <section class="wrap showcase" id="pipes" aria-labelledby="pipes-title">
+      <div>
+        <h2 id="pipes-title">Pipes in C</h2>
+        <p>Run any CLI that emits C before compilation. Transform ordinary <code>.c</code> files or opt in with a custom extension.</p>
+        <div class="actions">
+          <a class="button primary" href="docs/packagemanager/plugins.html#try-c-pipes">Try C pipes</a>
+          <a class="textlink" href="docs/packagemanager/plugins.html">Configure a plugin</a>
+        </div>
+      </div>
+      <figure class="terminal">
+        <figcaption class="terminal-top">src/main.c</figcaption>
+        <pre><code>int port = setting
+    |&gt; parse_port()
+    |&gt; validate_port(1024, 65535);</code></pre>
+      </figure>
     </section>
 
     <section class="wrap showcase" id="nimp" aria-labelledby="nimp-title">

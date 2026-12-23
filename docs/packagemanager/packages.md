@@ -89,6 +89,10 @@ Consumers pin to a tag:
 goose add https://github.com/you/mylib.git --version v1.0.0
 ```
 
+If you use a [source transform](plugins.md) to author a library, publish
+compiler-ready C for consumers. Goose runs source transforms for the project
+being built.
+
 ## Testing your package
 
 Add tests in a `tests/` directory. Each file is a standalone program:

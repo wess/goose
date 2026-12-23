@@ -11,7 +11,8 @@ src/
   main.c              — 10-line entry: zero a GooseFramework, goose_c_setup(&fw), goose_main(&fw, argc, argv)
   framework.c         — GooseFramework lifecycle, field setters, callback registration, command dispatch (goose_main), built-in verb table, task-name fallback
   config.c            — YAML parser/writer for goose.yaml. Known keys handled inline; unknown build:/project: keys fan out via fw->on_config_parse / on_config_write
-  build.c             — shared build helpers (language-agnostic): build_dep_base, build_collect_pkg_sources, build_include_flags, build_transpile
+  build.c             — shared helpers for dependency sources and include paths
+  transpile.c         — source selection, plugin execution, and generated-source paths
   pkg.c               — package ops: git clone/pull/remove, transitive dep resolution, lock-SHA sync, on_pkg_convert hook for non-native packages
   fs.c                — filesystem helpers: mkdir, exists, rmrf, write_file, recursive .c/.ext collection
   lock.c              — goose.lock read/write/lookup (TOML-like [[package]] format)
@@ -27,7 +28,7 @@ src/
     setup.h           — public entry for consumer setup
     config.c          — CConfig parse/write/defaults callbacks (cc, cflags, ldflags stored in fw->custom_data)
     config.h          — CConfig struct (language-specific build fields)
-    build.c           — c_build, c_test, c_run, c_install, c_clean, c_transpile (the actual compile/link/test drivers)
+    build.c           — C compile, link, test, run, install, and clean callbacks
     init.c            — c_init_template (default main.c), c_pkg_convert (CMakeLists.txt detection + convert)
   headers/
     main.h            — GOOSE_VERSION macro (from VERSION file via -DGOOSE_VERSION_FROM_FILE)
@@ -43,7 +44,7 @@ src/
 include/
   goose.h             — public library header, re-exports all internal headers for libgoose.a consumers
 libs/libyaml/         — vendored libyaml 0.2.5 (compiled from source, no system dependency needed)
-examples/             — example projects (mathapp, mathlib, stringlib, gdexample)
+examples/             — example projects (mathapp, mathlib, stringlib, gdexample, pipes)
 docs/                 — user-facing documentation (getting-started, commands, configuration, dependencies, creating-packages, plugins, library)
 ```
 
@@ -75,7 +76,7 @@ goose new <name>                  # create new project directory with goose.yaml
 goose init                        # initialize goose project in current directory
 goose build [--release|-r]        # compile (fetches deps first, writes goose.lock)
 goose run [--release|-r] [args]   # build then execute, passes extra args to binary
-goose test [--release|-r]         # compile+run each .c in tests/ (excludes main.c from project sources)
+goose test [--release|-r]         # compile and run C files and plugin inputs in tests/
 goose clean                       # rm -rf build/
 goose add <git-url> [--name N] [--version TAG]  # add dependency, fetch, update goose.yaml + goose.lock
 goose remove <name>               # remove from goose.yaml + delete from packages/
@@ -119,13 +120,10 @@ dependencies:
   locallib:
     path: "libs/locallib"  # local path dependency (skips git ops)
 
-plugins:                 # optional, custom transpilers/code generators
+plugins:                 # optional source transforms, default extension is .c
   lex:
     ext: ".l"
-    command: "flex"
-  yacc:
-    ext: ".y"
-    command: "bison -d"
+    command: "flex -t"
 
 tasks:                   # optional, named shell commands
   demo: "./build/debug/myapp run examples/demo.txt"
@@ -148,25 +146,37 @@ TOML-like format with `[[package]]` sections, each containing `name`, `git`, `sh
 
 **Path dependency resolution**: `build_dep_base()` in `build.c` returns `dep->path` for path deps or `{pkg_dir}/{dep->name}` for git deps. All source/include/ldflag/define collection in `src/build.c` and `src/cc/build.c` goes through it.
 
-**C build pipeline** (`src/cc/build.c`): `c_build` reads `CConfig` from `fw->custom_data`, runs `build_transpile()` (plugins → `build/gen/`), collects project sources via `fs_collect_sources(cfg->src_dir)`, appends generated sources, appends package sources (prefers explicit `sources:` list in each package's `goose.yaml`, else recursive `.c` scan of `src/` or package root), builds include flags via `build_include_flags()`, extracts `-D` defines and ldflags from each package's own `CConfig`, then invokes `cc` as a single command. Debug: `-g -DDEBUG` → `build/debug/{name}`. Release: `-O2 -DNDEBUG` → `build/release/{name}`.
+**C build pipeline** (`src/cc/build.c`) — C build and test callbacks call
+`build_prepare_sources()` to select sources and apply transforms. A generated
+source replaces its input and compiles with its original directory available
+for quoted includes. The backend uses `build_include_flags()` to add project
+and package includes and links compiler-ready package sources or archives.
+Debug outputs go to `build/debug/` and release outputs go to `build/release/`.
 
-**Workspace support**: Config parses/saves `workspace.members` and `project.type`. The current C build callback does **not** walk workspace members or build `type: "lib"` as an archive — only the current project is built. Workspace dispatch is wired at the schema level but not yet implemented in `c_build`.
+**Workspace support** — `cmd_build` orders workspace members by their path
+dependencies and builds each member with its own manifest. C projects with
+`type: "lib"` produce a static archive.
 
-**Plugin/transpile system**: `build_transpile()` iterates `cfg->plugins[]`, collects files matching each plugin's `ext` from `cfg->src_dir`, and runs the plugin `command` on each (`'{command}' '{file}' > 'build/gen/{stem}.c'`). Generated `.c` files are picked up by the main compile.
+**Source transforms** (`src/transpile.c`) — Each command receives a matching
+input path as its last argument and writes one C source to stdout. `ext`
+defaults to `.c`. Matching transforms run in manifest order. The source
+preparation lock protects `build/gen/` through compilation.
 
 **Task system**: Tasks are name→command mappings in `goose.yaml`. `cmd_task` lists (no arg) or runs a specific one. If `goose_main` finds no matching built-in or extra command, it loads the config and checks task names — so `goose demo` runs task `demo` directly.
 
 **CMake converter** (`cmake.c`, ~820 LOC): Hand-rolled recursive-descent parser. Handles `project()`, `set()`, `list(APPEND)`, `option()`, `add_library()`, `add_executable()`, `include_directories()`, `target_include_directories()`, `target_link_libraries()`, `file(GLOB)`, `add_subdirectory()` (recursive), `CHECK_INCLUDE_FILE()`, and `if()/elseif()/else()/endif()` with variable expansion and `$<...>` generator-expression stripping. Called from `cmd_convert` (explicit) and `c_pkg_convert` (auto-invoked after fetching a package without `goose.yaml`).
 
-**Test runner** (`c_test`): Compiles each `.c` in `fw->test_dir` (default `tests/`) as a standalone binary, linking against project sources (excluding `main.c`) + all package sources + both project and package include paths/ldflags. Reports PASS/FAIL per test.
+**Test runner** (`c_test`) — Compiles each C file or plugin input in
+`fw->test_dir` as a standalone binary. Each binary links project sources
+other than the `main` translation unit, along with package sources.
 
 **Library mode**: Everything except `src/main.c` is archived into `libgoose.a`. Consumers `#include <goose/goose.h>` and link against the static library to build their own Cargo-like tool. Typical consumer pattern: `goose_framework_new()` → set identity + callbacks → `goose_main(fw, argc, argv)`. See `src/main.c` for the minimal form and `src/cc/setup.c` for a full callback wiring.
 
 ## Code Conventions
 
 - Pure C11, no C++ or external dependencies beyond libyaml (vendored)
-- Fixed-size buffers throughout (mostly stack-allocated; `goose_framework_new` is the lone `calloc`)
-- Shell commands via `system()` and `popen()` for git/rm; paths quoted with single quotes (paths containing `'` will break)
+- Fixed-size buffers throughout, mostly stack-allocated
+- Use `fs_shell_quote()` when passing paths as shell arguments
 - All logging through `info()`/`warn()`/`err()` macros with 12-char right-aligned tags; colors suppressed when stdout/stderr isn't a TTY
 - Built-in command functions: `int cmd_*(int argc, char **argv, GooseFramework *fw)` — return 0 on success
 - Consumer callbacks receive an opaque `void *userdata`; the C consumer sets `fw->userdata = fw` so callbacks can reach `fw->custom_data`
@@ -174,6 +184,7 @@ TOML-like format with `[[package]]` sections, each containing `name`, `git`, `sh
 
 ## CI/CD
 
-- `.github/workflows/ci.yml`: builds on push/PR to main, runs `make clean && make`, verifies binary and `libgoose.a`
+- `.github/workflows/ci.yml` builds and runs the functional suite on Linux and macOS. Python 3 runs the pipes example.
 - `.github/workflows/release.yml`: triggered by `VERSION` file changes on main. 5 build targets: linux-amd64, linux-arm64, linux-amd64-static (musl), darwin-amd64, darwin-arm64. Packages .deb (amd64+arm64), .rpm, Arch PKGBUILD. Each tarball includes binary + libgoose.a + headers. Generates install.sh and SHA256 checksums. Creates GitHub release with all assets.
+- `.github/workflows/pages.yml` builds the site and Markdown docs with Bun and deploys them to GitHub Pages.
 - `install.sh`: curl-based installer that downloads latest release, installs binary + library + headers. Prefers static build on linux amd64. Supports `GOOSE_INSTALL_DIR` for custom prefix.

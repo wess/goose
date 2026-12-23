@@ -129,6 +129,10 @@ int main(void) {
 goose test
 ```
 
+Goose 0.3.0 can also build tests that use a source transform. The [C pipes
+example](plugins.md#try-c-pipes) shows the same plugin working in `src/` and
+`tests/`.
+
 ## Clean up
 
 ```sh
@@ -141,4 +145,4 @@ goose clean   # removes build/
 - [Configuration](configuration.md) — every `goose.yaml` field
 - [Dependencies](dependencies.md) — deeper dep management
 - [Packages](packages.md) — publish your own library
-- [Plugins](plugins.md) — `flex`, `bison`, custom transpilers
+- [Source transforms](plugins.md) — C pipes, `flex`, and custom transpilers

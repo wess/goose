@@ -6,6 +6,10 @@ Goose scaffolds C projects, manages Git and local dependencies, and runs builds,
 tests, and tasks from `goose.yaml`. Since v0.2.0, Goose can build its own CLI and
 static library.
 
+Goose 0.3.0 adds source transforms for regular C files and custom extensions.
+[See what's new](CHANGELOG.md#030---2026-12-23) or
+[try the C pipes example](docs/packagemanager/plugins.md#try-c-pipes).
+
 **libgoose** is the C framework under the CLI. Link `libgoose.a` to build a
 package manager for whatever you need to ship. Give your shaders, templates,
 or suspiciously well-organized treasure maps their own `add`, `build`, and
@@ -30,7 +34,7 @@ walks through a real workspace, a native build, and a small extension.
 - **Transitive dependencies** -- Packages can depend on other packages
 - **Task runner** -- Define and run named shell commands from `goose.yaml`
 - **Test runner** -- Discovers and runs test files from `tests/`
-- **Plugin system** -- Custom transpilers for `.l`, `.y`, or any file extension
+- **Source transforms** -- Use plugins with ordinary C files or custom extensions. [Try Elixir-style pipes in C](docs/packagemanager/plugins.md#try-c-pipes).
 - **CMake conversion** -- Auto-converts `CMakeLists.txt` packages to `goose.yaml`
 - **Install command** -- Build and install binaries to your system
 - **Embeddable framework** -- libgoose provides manifest parsing, Git and local dependencies, lock files, and CLI dispatch. Use callbacks to define how your packages build and run.
@@ -92,7 +96,7 @@ From the repository root, build and test Goose. The build script uses Goose
 ./scripts/build --release
 ```
 
-Goose builds the CLI and `libgoose.a` in `build/debug/` or `build/release/`. The root manifest links the CLI against the library declared in `src/goose.yaml`, which includes vendored libyaml. The build runs offline. The `check` task runs the functional suite against the debug binary.
+Goose builds the CLI and `libgoose.a` in `build/debug/` or `build/release/`. The root manifest links the CLI against the library declared in `src/goose.yaml`, which includes vendored libyaml. The build runs offline. The `check` task runs the functional suite against the debug binary and uses Python 3 for the pipes example.
 
 See [Build Goose with Goose](docs/packagemanager/selfhost.md) for dependencies, asdf setup, and release artifacts.
 
@@ -169,7 +173,7 @@ dependencies:
 plugins:
   lex:
     ext: ".l"
-    command: "flex"
+    command: "flex -t"
 
 tasks:
   demo: "./build/debug/myapp examples/demo.txt"
@@ -362,21 +366,18 @@ See the [examples/](examples/) directory for complete working packages.
 
 ## Plugins
 
-Goose supports custom transpilers that run before compilation. Define plugins in `goose.yaml` with a file extension and a command:
+Define a command in `goose.yaml` to transform ordinary C files before
+compilation.
 
 ```yaml
 plugins:
-  lex:
-    ext: ".l"
-    command: "flex"
-  yacc:
-    ext: ".y"
-    command: "bison -d"
+  pipes:
+    command: "python3 tools/cpipe.py"
 ```
 
-During `goose build`, files matching each extension are found in `src/` and run through the command. Output `.c` files are placed in `build/gen/` and compiled into the final binary.
-
-See [Plugins](docs/packagemanager/plugins.md) for details.
+The command receives a source path and writes C to standard output. Set
+`ext: ".cp"` to transform only `.cp` files. Goose keeps the generated C
+under `build/gen/`. [Try the pipes example](docs/packagemanager/plugins.md#try-c-pipes).
 
 ## Project Structure
 
@@ -465,7 +466,7 @@ Full documentation lives under [`docs/`](docs/index.md), split by audience:
 - [Configuration](docs/packagemanager/configuration.md)
 - [Dependencies](docs/packagemanager/dependencies.md)
 - [Authoring Packages](docs/packagemanager/packages.md)
-- [Plugins](docs/packagemanager/plugins.md)
+- [Source transforms](docs/packagemanager/plugins.md)
 
 **Library (tool builders, language plugin authors):**
 

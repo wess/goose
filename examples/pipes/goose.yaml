@@ -1,0 +1,7 @@
+project:
+  name: "pipes"
+  version: "0.1.0"
+
+plugins:
+  pipes:
+    command: "python3 tools/cpipe.py"

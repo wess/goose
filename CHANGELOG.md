@@ -7,12 +7,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-23
+
+Goose can now transform ordinary C files before compilation. A plugin can be
+any CLI command that takes a source path and emits C. Omit `ext` to transform
+`.c` files, or set a custom extension to opt in a file at a time.
+
 ### Added
-- A [guide to building a package manager with libgoose](docs/library/create.md).
+
+- A [C pipes example](https://wess.io/goose/docs/packagemanager/plugins.html#try-c-pipes)
+  that translates Elixir-style `|>` expressions to ordinary C.
+- A [guide to building a package manager with libgoose](https://wess.io/goose/docs/library/create.html)
+  and a [Nimp tutorial](https://wess.io/goose/docs/library/nimp/).
 
 ### Changed
+
+- `goose build`, `run`, `test`, and `install` compile generated C in place of
+  the input. Tests also discover matching plugin inputs.
 - C static library builds compile independent source files in parallel. Set
   `GOOSE_JOBS=1` to compile one source at a time.
+
+### Fixed
+
+- A failed transform stops the build before compilation.
+- Generated files preserve quoted-header lookup from the original source
+  directory. Separate inputs with the same basename keep separate outputs,
+  and deleted inputs leave no stale output in later builds.
 
 ## [0.2.0] - 2026-12-21
 
@@ -83,7 +103,8 @@ vendored libyaml.
 - A package registry and `publish` flow with semantic-version resolution for
   reproducible dependency management.
 
-[Unreleased]: https://github.com/wess/goose/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/wess/goose/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/wess/goose/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/wess/goose/compare/v0.1.3...v0.2.0
 [0.1.1]: https://github.com/wess/goose/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/wess/goose/releases/tag/v0.1.0

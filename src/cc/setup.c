@@ -13,7 +13,6 @@ extern int  c_install(const Config *, const char *, const char *,
                       const char *, const char *, void *);
 extern int  c_run(const Config *, int, const char *, const char *,
                   const char *, int, char **, void *);
-extern int  c_transpile(const Config *, const char *, void *);
 extern int  c_init_template(const char *, const char *, void *);
 extern int  c_pkg_convert(const char *, const char *, void *);
 extern void c_config_defaults(Config *, void *, void *);
@@ -40,7 +39,6 @@ void goose_c_setup(GooseFramework *fw) {
     fw->on_clean           = c_clean;
     fw->on_install         = c_install;
     fw->on_run             = c_run;
-    fw->on_transpile       = c_transpile;
     fw->on_init_template   = c_init_template;
     fw->on_config_defaults = c_config_defaults;
     fw->on_config_parse    = c_config_parse;

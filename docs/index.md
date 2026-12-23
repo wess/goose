@@ -15,7 +15,7 @@ The `goose` CLI — a Cargo-inspired build tool and package manager for C. Start
 - [Configuration](packagemanager/configuration.md) — the `goose.yaml` schema
 - [Dependencies](packagemanager/dependencies.md) — git deps, path deps, lock files
 - [Packages](packagemanager/packages.md) — authoring and publishing libraries
-- [Plugins](packagemanager/plugins.md) — flex, bison, and custom transpilers
+- [Source transforms](packagemanager/plugins.md) — C pipes, lexer generators, and custom transpilers
 
 ## [libgoose](library/index.md)
 
@@ -39,3 +39,4 @@ Working code lives in [`examples/`](../examples/):
 - `examples/stringlib/` — another library package
 - `examples/mathapp/` — app consuming both libraries, with tests
 - `examples/gdexample/` — app depending on a CMake-based library (libgd)
+- `examples/pipes/` — Elixir-style pipes in ordinary C files

@@ -16,7 +16,7 @@ const groups = [
     ["packagemanager/configuration", "Configuration"],
     ["packagemanager/dependencies", "Dependencies"],
     ["packagemanager/packages", "Author packages"],
-    ["packagemanager/plugins", "Plugins"],
+    ["packagemanager/plugins", "Source transforms"],
   ]],
   ["libgoose", [
     ["library/index", "Overview"],

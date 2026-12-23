@@ -122,6 +122,7 @@ int config_load(const char *path, Config *cfg, GooseFramework *fw) {
                     cur_plugin = &cfg->plugins[cfg->plugin_count];
                     memset(cur_plugin, 0, sizeof(Plugin));
                     strncpy(cur_plugin->name, key, MAX_NAME_LEN - 1);
+                    strcpy(cur_plugin->ext, ".c");
                 }
             }
             break;
@@ -235,6 +236,21 @@ int config_load(const char *path, Config *cfg, GooseFramework *fw) {
 
 /* --- YAML Saving --- */
 
+static void write_plugin_value(FILE *f, const char *key, const char *value) {
+    fprintf(f, "    %s: \"", key);
+    for (; *value; value++) {
+        switch (*value) {
+        case '\\': fputs("\\\\", f); break;
+        case '"':  fputs("\\\"", f); break;
+        case '\n': fputs("\\n", f);  break;
+        case '\r': fputs("\\r", f);  break;
+        case '\t': fputs("\\t", f);  break;
+        default: fputc(*value, f);
+        }
+    }
+    fputs("\"\n", f);
+}
+
 int config_save(const char *path, const Config *cfg, const GooseFramework *fw) {
     FILE *f = fopen(path, "w");
     if (!f) {
@@ -292,8 +308,9 @@ int config_save(const char *path, const Config *cfg, const GooseFramework *fw) {
         fprintf(f, "\nplugins:\n");
         for (int i = 0; i < cfg->plugin_count; i++) {
             fprintf(f, "  %s:\n", cfg->plugins[i].name);
-            fprintf(f, "    ext: \"%s\"\n", cfg->plugins[i].ext);
-            fprintf(f, "    command: \"%s\"\n", cfg->plugins[i].command);
+            if (cfg->plugins[i].ext[0] && strcmp(cfg->plugins[i].ext, ".c") != 0)
+                write_plugin_value(f, "ext", cfg->plugins[i].ext);
+            write_plugin_value(f, "command", cfg->plugins[i].command);
         }
     }
 
